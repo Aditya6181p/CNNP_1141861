@@ -1,0 +1,21 @@
+algorithm,distance_ring_m,mean_quality,std_quality,mean_bandwidth_mhz,mean_outage_percent
+Our Execution,400,2.532,0.143,0.5326,18.79
+Our Execution,800,2.37,0.181,0.43,29.42
+Our Execution,1200,2.265,0.21,0.4492,31.5
+Our Execution,1600,2.058,0.216,0.4603,39.79
+Base Paper (DQN),400,2.546,0.14,0.595,19.92
+Base Paper (DQN),800,2.348,0.191,0.4412,32.88
+Base Paper (DQN),1200,2.179,0.22,0.4221,41.71
+Base Paper (DQN),1600,1.864,0.415,0.4137,65.79
+Proportional Fair (PF),400,2.134,0.267,0.4736,70.46
+Proportional Fair (PF),800,1.991,0.432,0.5529,78.04
+Proportional Fair (PF),1200,1.886,0.476,0.4844,78.08
+Proportional Fair (PF),1600,1.738,0.481,0.361,76.0
+Best-CQI,400,2.658,0.55,1.637,10.5
+Best-CQI,800,1.177,1.083,0.2263,66.58
+Best-CQI,1200,0.193,0.479,0.0086,96.17
+Best-CQI,1600,0.0,0.0,0.0,100.0
+Round Robin (RR),400,2.213,0.247,0.468,5.29
+Round Robin (RR),800,2.049,0.316,0.468,9.54
+Round Robin (RR),1200,1.896,0.367,0.468,17.04
+Round Robin (RR),1600,1.645,0.394,0.468,29.04
