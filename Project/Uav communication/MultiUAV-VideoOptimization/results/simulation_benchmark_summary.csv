@@ -1,6 +1,0 @@
-algorithm,mean_video_quality,std_video_quality,mean_mcs_rate_mbps,mean_video_bitrate_mbps,mean_quantization_waste_mbps,spectrum_efficiency_percent,jain_fairness_index,mean_outage_percent,runtime_ms
-Our Execution,46.12,0.46,39.28,37.51,1.77,95.5,0.9938,29.88,3733.5
-Base Paper (DQN),44.68,0.91,39.76,34.75,5.01,87.4,0.987,40.07,73.9
-Proportional Fair (PF),38.74,1.95,32.23,17.54,14.69,54.4,0.994,75.65,49.6
-Best-CQI,20.14,4.17,51.52,33.52,18.0,65.1,0.461,68.31,47.4
-Round Robin (RR),39.01,1.37,22.25,18.89,3.37,84.9,0.9855,15.23,68.3

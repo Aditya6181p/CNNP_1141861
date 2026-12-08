@@ -1,4 +1,0 @@
-uav_id,video_filename,video_source,is_synthetic,segments_attempted,segments_encoded,segments_skipped_or_failed,mean_network_capacity_mbps,mean_target_bitrate_mbps,mean_achieved_container_bitrate_mbps,original_file_size_bytes,total_encoded_file_size_bytes
-UAV-01,synthetic_UAV-01_90f_15fps_320x240_seed42.avi,synthetic,True,3,0,3,0.6313333333333334,,,,0
-UAV-02,synthetic_UAV-02_90f_15fps_320x240_seed42.avi,synthetic,True,3,0,3,0.28400000000000003,,,,0
-UAV-03,synthetic_UAV-03_90f_15fps_320x240_seed42.avi,synthetic,True,3,0,3,0.9666666666666667,,,,0

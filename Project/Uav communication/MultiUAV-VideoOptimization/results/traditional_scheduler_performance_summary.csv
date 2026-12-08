@@ -1,4 +1,0 @@
-algorithm,uav_count,time_steps,mean_system_throughput_mbps,average_uav_throughput_mbps,average_allocated_rbs_per_uav,average_delivered_video_bitrate_mbps,video_bitrate_satisfaction_percent,average_rb_utilization_percent,jain_fairness_index
-Best-CQI,5,500,9.502,1.9003999999999999,5.0,0.6591504369070316,18.96,100.0,0.39763375599864587
-Proportional Fair,5,500,6.9255,1.3851,5.0,0.7316366122586039,10.959999999999999,100.0,0.8000727175051284
-Round Robin,5,500,4.37978,0.8759559999999998,5.0,0.8720477662447387,0.9200000000000002,100.0,0.7716079401443315
