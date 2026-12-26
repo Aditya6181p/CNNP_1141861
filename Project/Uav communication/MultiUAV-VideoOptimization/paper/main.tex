@@ -1,0 +1,288 @@
+\documentclass[journal]{IEEEtran}
+\usepackage{amsmath,amssymb,amsthm,booktabs,graphicx,cite,algorithm,algorithmic,url,tikz}
+\usetikzlibrary{arrows.meta,positioning,fit}
+\newtheorem{proposition}{Proposition}
+\newcommand{\E}{\mathbb{E}}
+\begin{document}
+\title{Outage-Priced and Uncertainty-Aware Two-Layer Scheduling for Multi-UAV Video Surveillance over Low-Altitude Wireless Networks}
+\author{[Author names, affiliations and e-mail addresses to be added]}
+\maketitle
+
+\begin{abstract}
+Two-layer schedulers for multi-UAV video uplinks learn one proportional-fairness exponent in an outer layer and allocate resource blocks (RBs) in closed form in an inner layer. We extend this design to a delayed, noisy air-to-ground channel with block errors, and first ask why three natural extensions, namely per-UAV exponents, channel prediction and content awareness, bring almost no gain once a bitrate-aware repair step is in place. We find that the capped argmax hides the exponents, that a wideband forecast cannot improve RB selection, and that content weights alone can raise quality by less than 0.07 units on a scale of 42. We then redesign the three parts around the delivered ladder rate. A per-RB network predicts the mean and the uncertainty of spectral efficiency; an outage price and mission weights enter the per-UAV utility; and a small permutation-equivariant policy sets each UAV's exponent, price and risk level. The repair step and the link model stay unchanged. Over ten channel seeds and three training runs, outage falls from 22.4\% to 9.9\% against proportional fairness with repair and from 76.2\% to 9.9\% against the base-paper scheduler. Fleet quality rises by 1.5\% and 39.8\%, respectively. Twenty further channel seeds that played no part in the design give the same gains. The costs are a higher block error rate, slightly lower Jain fairness and 1.6~ms of computation per interval in our Python implementation.
+\end{abstract}
+\begin{IEEEkeywords}
+Low-altitude wireless networks, UAV video, resource block allocation, channel prediction, outage constraint, policy search.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\IEEEPARstart{U}{ncrewed} aerial vehicles (UAVs) that stream surveillance video share a narrow uplink. In every transmission time interval (TTI) the base station (BS) decides which UAV gets which resource block (RB), which modulation and coding scheme (MCS) it uses, and hence which video bitrate it can send. Mao \emph{et al.} \cite{mao} split this decision into two layers. A deep Q-network (DQN) picks one priority exponent per TTI, and closed-form rules then give the RBs, MCS and bitrate. They report quality gains of up to 12.02\% over commercial 5G schedulers.
+
+That model assumes that the channel report is current and error-free. A real report is delayed and noisy, blocks fail, and retransmissions consume spectrum. The bitrate also moves on a discrete ladder, so an allocation just below a ladder step is wasted. This paper studies five extensions to the two-layer design:
+\begin{itemize}
+\item \textbf{C1}: per-UAV continuous priorities instead of one exponent;
+\item \textbf{C2}: channel prediction with a permutation-equivariant state;
+\item \textbf{C3}: a bitrate-aware repair of the RB allocation;
+\item \textbf{C4}: content-aware quality with an outage constraint;
+\item \textbf{C5}: an air-to-ground channel with delay, block errors, hybrid ARQ (HARQ) and outer-loop link adaptation (OLLA).
+\end{itemize}
+
+In a direct implementation, C3 and C5 pay off but C1, C2 and C4 do not: a learned per-UAV policy scores no better than plain proportional fairness (PF) followed by C3. Our contributions start from that negative result.
+\begin{enumerate}
+\item We explain why the three extensions are inert (Section~\ref{sec:why}), including a closed-form limit on what content weights can achieve under logarithmic quality.
+\item We redesign C1, C2 and C4 so that each acts on the ladder rate that is actually delivered. C3 and C5 are used without modification.
+\item We evaluate the result with paired tests over ten channel seeds, repeat the headline comparison on twenty untouched seeds, and report retrained ablations, including the cases with no gain.
+\end{enumerate}
+
+\section{Related Work}
+\textbf{UAV video.} Uplink allocation for multi-UAV video has been treated with game-theoretic learning \cite{he}, with reinforcement learning for semantic video \cite{chen}, and with utility-driven learning in edge networks \cite{miao}. The two-layer method of \cite{mao} is our starting point.
+
+\textbf{Learned schedulers.} Reinforcement learning has been applied to 5G medium-access scheduling \cite{leasch,kela}, to massive multi-antenna scheduling \cite{smart}, and to joint MCS and RB decisions \cite{ye}. Set-based networks \cite{deepsets} make a scheduler independent of the user count \cite{avranas}. We use the same symmetry, but the network output parameterizes a model-based allocator instead of selecting RBs.
+
+\textbf{Outdated channel reports.} Recurrent networks have been used against channel quality indicator (CQI) aging on UAV links \cite{bartoli}, and prediction for 5G link adaptation is compared in \cite{diaz}. Those works target the MCS of one link. We predict every RB together with its uncertainty, because the scheduler's choice \emph{between} RBs is what a multi-user system gains from.
+
+\textbf{Constraints.} Constrained learning with multipliers is common for quality-of-service targets \cite{wang,bura}. We keep the multiplier as an explicit price inside the per-TTI utility, which makes its effect visible in every allocation.
+
+\section{System Model and Problem}
+\subsection{Uplink and Video Model}
+$K$ UAVs share $N$ RBs of bandwidth $B_0$. Let $x_{t,k,n}\in\{0,1\}$ assign RB $n$ to UAV $k$ in TTI $t$, with $\sum_k x_{t,k,n}\le 1$. One MCS is used per UAV, giving the rate $R^{\mathrm{MCS}}_{t,k}$. The encoder sends the largest ladder rate that fits,
+\begin{equation}
+R^{V}_{t,k}=\max\{c\in\{0,c_1,\dots,c_S\}: c\le R^{\mathrm{MCS}}_{t,k}\}.
+\end{equation}
+Let $D_{t,k}$ be the rate delivered in TTI $t$ after block errors and HARQ. Quality follows the logarithmic model of \cite{mao,zhang} on a window of $T_0$ TTIs, with per-UAV parameters:
+\begin{equation}
+Q_{t,k}=\max\Big\{\theta_k\log_{10}\Big(\frac{\beta_k}{T_0}\sum_{i=t-T_0+1}^{t}D_{i,k}\Big),0\Big\}.\label{eq:q}
+\end{equation}
+
+\subsection{Channel and Link (C5)}
+UAVs move between waypoints around four rings at 400--1600~m. The channel has elevation-dependent line-of-sight probability, path loss, shadowing and Rician fading in the style of 3GPP TR~36.777 \cite{tr36777}. The BS sees CQI reports that are $\tau$ TTIs old and carry rounding noise. The link maps the assigned RBs to an effective spectral efficiency (SE) with exponential effective-SNR mapping, shifts it by an OLLA offset, and picks the MCS from the tables in \cite{ts38214}. A block fails with a probability that grows with the overload of the true capacity. Failed blocks are retransmitted after four TTIs and occupy RBs again.
+
+\subsection{Problem}
+Each UAV has a mission weight $m_k$. We maximize long-run weighted quality under a limit $\varepsilon$ on outage, the share of TTIs in which a UAV receives nothing:
+\begin{align}
+\max\ & \liminf_{T\to\infty}\frac1T\sum_{t,k}m_k^{\eta}\,\E[Q_{t,k}]\label{eq:p}\\
+\text{s.t. } & \limsup_{T\to\infty}\frac{1}{TK}\sum_{t,k}\Pr(D_{t,k}=0)\le\varepsilon,\nonumber
+\end{align}
+together with the RB, MCS and ladder constraints. The exponent $\eta\in[0,1]$ sets how strongly the mission weights count. The problem is a stochastic mixed-integer program that couples TTIs through the window, so we keep the two-layer decomposition of \cite{mao}.
+
+\section{Why the Direct Extensions Are Inert}\label{sec:why}
+\subsection{C1: The Exponent Is Masked}
+The base rule gives RB $n$ to $\arg\max_k \bar R_k^{-\alpha_k}r_{k,n}$. On the C5 channel this rule lets one UAV take most of the band, so C3 caps each UAV at $\lceil 1.5N/K\rceil$ RBs before its repair. With $N=52$ and $K=20$ the cap is four RBs against a mean share of 2.6. Weights then mostly decide which RBs a UAV gets, not how many. Fig.~\ref{fig:c1}(a) and (b) show the effect: between $\alpha=0.75$ and $\alpha=2$ quality moves by about 0.3 units, and no exponent brings outage below 19\%. A policy that outputs exponents has little left to learn.
+
+\subsection{C2: A Wideband Forecast Cannot Rank RBs}
+A forecast of each UAV's mean CQI shifts all of its RBs together, so the order of RBs within that UAV is unchanged. The information that matters for frequency-selective scheduling is the per-RB deviation, which such a forecast leaves as stale as it was.
+
+\subsection{C4: Content Weights Have a Small Ceiling}
+\begin{proposition}\label{prop}
+Let UAVs share a divisible resource, $\sum_k s_k=1$, with rates $R_k=a_ks_k$ and quality $\theta_k\log_{10}(\beta_kR_k)>0$. Compared with equal shares, the best content-aware allocation gains exactly
+\begin{equation}
+\Delta=\sum_{k}\theta_k\log_{10}\frac{\theta_k}{\bar\theta},\qquad \bar\theta=\frac1K\sum_k\theta_k,\label{eq:gain}
+\end{equation}
+independently of $a_k$ and $\beta_k$.
+\end{proposition}
+\begin{proof}
+The objective equals $\sum_k\theta_k\log_{10}s_k$ plus terms free of $s$. It is concave, and the stationarity condition $\theta_k/s_k=\text{const}$ gives $s_k^\star=\theta_k/(K\bar\theta)$. Subtracting the value at $s_k=1/K$ yields \eqref{eq:gain}.
+\end{proof}
+Equal shares are what a content-blind log-utility scheduler converges to. For the class values used here, $\theta\in\{0.850,0.976,1.150\}$, \eqref{eq:gain} gives $\Delta=0.064$ for 20 UAVs, or 0.15\% of a fleet quality near 42. The ladder and the finite window add second-order effects, but no weighting by $\theta_k$ can turn this into a visible gain. Content must therefore act through a different lever: the constraint and the mission weights in \eqref{eq:p}.
+
+\section{Proposed Method}
+Fig.~\ref{fig:arch} shows the pipeline. The new blocks change only the \emph{inputs} of C3: the planning CQI, the weights and the initial RB owners.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\footnotesize,>=Latex,node distance=3.2mm,
+ b/.style={draw=black!55,rounded corners=2pt,align=center,minimum height=8mm,text width=62mm,inner sep=2pt},
+ n/.style={b,fill=blue!10,draw=blue!60!black},o/.style={b,fill=black!5}]
+\node[o](in){Delayed noisy CQI, positions, delivered-rate history};
+\node[n,below=of in](c2){\textbf{C2} per-RB forecast: mean $\mu_{k,n}$ and deviation $\sigma_{k,n}$};
+\node[n,below=of c2](c4){\textbf{C4} content $\theta_k$, mission weight $m_k^\eta$, outage price $\lambda$};
+\node[n,below=of c4](c1){\textbf{C1} policy sets $(\alpha_k,\lambda_k,z_k)$; priced allocation};
+\node[o,below=of c1](c3){\textbf{C3} bitrate-aware repair (unchanged)};
+\node[o,below=of c3](c5){\textbf{C5} MCS, OLLA, HARQ on the true channel (unchanged)};
+\foreach \a/\b in {in/c2,c2/c4,c4/c1,c1/c3,c3/c5}\draw[->](\a)--(\b);
+\draw[->](c5.east)--++(4mm,0)|-(in.east);
+\end{tikzpicture}
+\caption{One TTI of the upgraded scheduler. Shaded blue blocks are new. Delivered rates and OLLA offsets feed back to the next TTI.}\label{fig:arch}
+\end{figure}
+
+\subsection{C2: Per-RB Forecast With Uncertainty}
+For every pair $(k,n)$ a shared network reads the last eight reports of RB $n$ and its two neighbors on each side, the last eight wideband means, the spread across RBs, the distance and the report delay (51 inputs). It has two hidden layers of 64 units and returns the mean $\mu_{k,n}$, as a correction to the last report, and the standard deviation $\sigma_{k,n}$ of the SE at transmission time. The loss is
+\begin{equation}
+\mathcal L=\E\big[(r-\mu)^2\big]+0.1\,\E\big[\log\sigma+\tfrac{(r-\mu)^2}{2\sigma^2}\big],
+\end{equation}
+where the gradient of the second term is stopped at $\mu$. Working on SE, not on the CQI index, matters because SE is convex in CQI at the cell edge. Training traces mix speeds of 5--30~m/s, delays of 0--6 TTIs and several noise levels.
+
+\subsection{C4: Outage Price and Mission Weights}
+Relaxing the constraint in \eqref{eq:p} with a multiplier adds a fixed reward $\lambda$ for each TTI in which a UAV receives a block. The utility weight becomes $w_k=\theta_km_k^{\eta}$. The price acts on the \emph{first} ladder step only, so it favors serving one more UAV over raising the bitrate of a UAV that is already served.
+
+\subsection{C1: Priced Allocation on the Ladder Rate}
+Suppose UAV $k$ holds an RB set $\mathcal A$. From the planning SE $\mu_{k,n}-z_k\sigma_{k,n}$, rounded to the CQI grid used by C3, the allocator applies the same effective-SNR mapping, OLLA offset, MCS table and ladder as the link and obtains the MCS rate $R^{\mathrm{MCS}}$ and ladder rate $c$. The success probability is approximated by
+\begin{equation}
+p=1-\frac{0.55}{1+\exp(1.702\,\zeta)},\quad
+\zeta=\frac{B_0\sum_{n\in\mathcal A}\mu_{k,n}-R^{\mathrm{MCS}}}{B_0\,\hat\sigma_{\mathcal A}},
+\end{equation}
+where $\hat\sigma_{\mathcal A}^2=\sum_{n\in\mathcal A}\sigma_{k,n}^2\,(1+0.25(|\mathcal A|-1))$ allows for correlated errors. With $P_k$ the window sum of delivered rates plus a small constant, $\bar P$ its fleet mean, and $u_k=P_k/\bar P$, the utility is
+\begin{equation}
+U_k(\mathcal A)=\tfrac{1+p}{2}\,\frac{w_k}{\ln 10}\,u_k^{1-\alpha_k}\,
+\frac{(1+c/P_k)^{1-\alpha_k}-1}{1-\alpha_k}+p\,\lambda_k .\label{eq:u}
+\end{equation}
+The factor $(1+p)/2$ credits a failed block with half its value because HARQ may still deliver it. For $\alpha_k\to1$ the first term is the logarithmic quality increment. Other values give $\alpha$-fair utilities \cite{mo}, so the base paper's exponent survives with a per-UAV value, but it now weighs a delivered rate and not a per-RB rate.
+
+Algorithm~\ref{alg} maximizes $\sum_kU_k$ greedily by utility per RB and then improves the result with single-RB moves and swaps. Every accepted move raises the planned utility, so the search terminates and never ends below the greedy value. The greedy phase costs $O(N\,K\,q)$ utility evaluations for a cap of $q$ RBs, and each improvement sweep $O(N(K+N))$. Each evaluation is a table lookup.
+
+\begin{algorithm}[t]
+\caption{Upgraded scheduler, one TTI}\label{alg}
+\begin{algorithmic}[1]
+\STATE Predict $\mu,\sigma$ from reports received so far \hfill (C2)
+\STATE Set $w_k=\theta_km_k^{\eta}$ and the base price $\lambda$ \hfill (C4)
+\STATE $(\alpha_k,\lambda_k,z_k)\leftarrow\pi_\phi(\text{state})$ \hfill (C1)
+\STATE $\mathcal A_k\leftarrow\emptyset$ for all $k$
+\REPEAT
+\STATE For each $k$ find the bundle of its best free RBs with the largest utility gain per RB
+\STATE Give the best bundle over all $k$ to its UAV
+\UNTIL{no bundle has positive gain or no RB is free}
+\FOR{up to two sweeps}
+\STATE Apply the best improving move or swap for each RB
+\ENDFOR
+\STATE Give idle RBs to the UAV with the largest weighted SE
+\STATE Run C3 repair from this allocation; transmit \hfill (C3, C5)
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Learning the Priorities}
+The policy $\pi_\phi$ is shared by all UAVs. It reads 14 features per UAV, among them the window sum, the rate about to leave the window, the time since last service, the forecast level and uncertainty, the OLLA offset, distance, $\theta_k$ and $m_k$, concatenated with their fleet mean. One hidden layer of 16 units gives 515 parameters for any $K$. The outputs shift a fixed operating point: $\alpha_k\in(0,2)$, $\lambda_k\in\lambda\,(e^{-1.5},e^{1.5})$ and $z_k\in(-1,0.2)$.
+
+The allocator is not differentiable, and per-TTI rewards mix the effect of many UAVs. We therefore train by direct policy search with antithetic evolution strategies \cite{salimans} and Adam, using 12 perturbation pairs per generation and 45 generations. The return is
+\begin{equation}
+J=\tfrac12\bar Q+\tfrac12\bar Q^{w}-8\,\bar O ,
+\end{equation}
+with fleet quality $\bar Q$, mission-weighted quality $\bar Q^{w}$ and outage ratio $\bar O$. Rollouts use the evaluation simulator itself, including HARQ, and randomize $K$, $N$, delay and speed. The policy with the best score on eight validation seeds is kept.
+
+\section{Evaluation}
+\subsection{Setup}
+Table~\ref{tab:set} lists the main settings. Learned methods use three independent training runs. All methods see the same ten channel seeds of 300 TTIs, of which the first 20 are discarded. We report 95\% confidence intervals (CIs) and paired $t$-tests over channel seeds after averaging the training runs. The $p$-values quoted are Holm-corrected over all 187 comparisons.
+
+\begin{table}[t]
+\caption{Simulation settings}\label{tab:set}\centering
+\setlength{\tabcolsep}{3pt}\begin{tabular}{@{}ll@{}}\toprule
+UAVs, RBs, RB bandwidth & $K=20$, $N=52$, 180 kHz\\
+Carrier, transmit power & 3.5 GHz, 30 dBm\\
+Speed, altitude & 12 m/s, about 100 m\\
+CQI delay, noise deviation & 2 TTIs, 0.45 CQI steps\\
+Ladder, window & 0.33--9.9 Mbps, step 0.33; $T_0=10$\\
+OLLA target, HARQ & 10\% BLER; 3 retransmissions\\
+$(\theta,\beta)$ low / medium / high & (0.850, 180), (0.976, 143.2), (1.150, 105)\\
+Mission weights low / med. / high & 0.7, 1, 2; $\eta=0.5$\\
+Base price, base risk & $\lambda=0.03$, $z=-0.4$\\\bottomrule
+\end{tabular}
+\end{table}
+
+Mission-weighted quality of experience (QoE) is $\bar Q^{w}=\sum_km_kQ_k\big/\big(\tfrac1K\sum_km_k\big)$. The baselines are best-CQI, round robin (RR) and PF; the DQN of \cite{mao}, trained here for 600 episodes of 100 TTIs on the C5 channel; each of RR, PF and DQN followed by C3; and our previous C1--C5 scheduler, an attention network trained with proximal policy optimization (PPO) and a wideband recurrent forecast.
+
+The first design experiments used four of the ten test seeds. We therefore repeated the headline comparison once, after the design was frozen, on twenty new seeds.
+
+\begin{table*}[t]
+\caption{Main comparison ($K=20$, $N=52$, delay 2 TTIs; mean over ten channel seeds and three training runs). Bold marks the best value.}\label{tab:main}\centering
+\begin{tabular}{@{}lrrrrrrrrrr@{}}\toprule
+Method & Quality & Weighted & Outage & Worst-UAV & 5th-pct. & Jain & Goodput & BLER & Mean AoI & Time\\
+ & & QoE & (\%) & outage (\%) & quality & index & (Mbps) & (\%) & (ms) & (ms/TTI)\\\midrule
+\input{tab_main.tex}
+\\\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]\centering\includegraphics[width=\textwidth]{figures/fig_main.pdf}
+\caption{Main comparison with 95\% CIs over ten channel seeds.}\label{fig:main}\end{figure*}
+
+\subsection{Main Results}
+Table~\ref{tab:main} and Fig.~\ref{fig:main} give the main comparison. Against PF + C3, the strongest earlier method in quality, outage drops by 12.5 points (CI 11.9 to 13.2), a relative reduction of 56\%. Quality rises by 0.62 (0.55 to 0.69) and weighted QoE by 1.77 (1.72 to 1.82). Mean age of information (AoI), the time since the last delivered block, falls from 0.52 to 0.16~ms. All four differences have $p<0.001$. Against the previous PPO scheduler, outage is 9.5 points lower and quality 1.05 higher.
+
+Three metrics do not improve against PF + C3. BLER rises from 7.2\% to 9.4\%, still below the OLLA target of 10\%, because the allocator accepts more risk where a retransmission can recover the loss. Jain's index falls from 0.975 to 0.968, which follows from serving high-priority UAVs better. The 5th-percentile quality is 0.05 lower, a difference that does not survive correction ($p=0.13$).
+
+\textbf{Untouched seeds.} On the twenty new seeds outage is 10.0\% against 22.3\% for PF + C3, and quality 42.83 against 42.21. The paired differences ($-12.3$ points and $+0.62$) match those on the original seeds.
+
+\begin{figure*}[t]\centering\includegraphics[width=\textwidth]{figures/fig_users.pdf}
+\caption{Per-UAV behavior for one training run. (a) Distribution of quality over all UAVs and TTIs. (b) Outage by distance ring. (c) One episode.}\label{fig:users}\end{figure*}
+
+Fig.~\ref{fig:users} shows where the gain arises. The outermost ring improves most in absolute terms, from 39.5\% to 18.2\% outage. The quality distributions of the C3-based methods are close, because a ten-TTI window smooths short gaps. Outage and AoI expose those gaps and quality largely hides them.
+
+\subsection{Ablation}
+Each row of Table~\ref{tab:abl} changes one part. The variants without C2, without C4 and with a shared output are retrained. Fig.~\ref{fig:abl} gives the paired differences.
+
+\begin{table}[t]
+\caption{Ablation (mean over ten channel seeds and three runs)}\label{tab:abl}\centering
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+Variant & Quality & W. QoE & Outage & Worst & BLER\\\midrule
+\input{tab_abl.tex}
+\\\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]\centering\includegraphics[width=\textwidth]{figures/fig_ablation.pdf}
+\caption{Effect of removing one part. Intervals are not corrected for multiple comparisons.}\label{fig:abl}\end{figure*}
+
+\textbf{C1.} Replacing the priced allocation by the capped argmax costs 0.74 in quality and 11.1 points of outage. Most of this comes from the allocator itself. Learning adds a further 2.3 points of outage reduction over fixed parameters (10.3 points for the worst UAV), and per-UAV outputs add 2.0 points over one shared output, both with $p<0.001$. Neither changes mean quality significantly.
+
+\textbf{C2.} Without the forecast, quality is 0.34 lower and outage 2.0 points higher.
+
+\textbf{C4.} Without the price and the weights, outage returns to 28.2\%. Mean quality is then 0.28 \emph{higher}: the constraint and the mission weights cost some average quality, as they should.
+
+\textbf{C3.} With an argmax seed, C3 is essential: under PF it cuts outage from 29.9\% to 22.4\%. Behind the new allocator its effect is no longer measurable. The allocator already evaluates the ladder, so the two parts solve the same problem. C3 remains useful as a safeguard and as the low-cost option when no predictor is available.
+
+\textbf{C5.} OLLA keeps its role. Without it BLER rises to 22.9\% and outage to 16.7\%.
+
+\begin{figure*}[t]\centering\includegraphics[width=\textwidth]{figures/fig_c1.pdf}
+\caption{C1. (a), (b) A fixed exponent in the earlier architecture against the upgraded allocation (six seeds). (c) Policy search; thin lines are the three runs.}\label{fig:c1}\end{figure*}
+
+\begin{figure*}[t]\centering\includegraphics[width=\textwidth]{figures/fig_c2.pdf}
+\caption{C2. (a) Forecast error per RB. (b) Coverage of the predictive intervals, averaged over delays. (c), (d) Outage and BLER with and without C2 as the report ages.}\label{fig:c2}\end{figure*}
+
+\subsection{Prediction and Delay}
+Fig.~\ref{fig:c2} examines C2. At a delay of two TTIs the per-RB network lowers the root-mean-square SE error from 0.829 to 0.772, or 7\%, and at six TTIs by 11\%. The wideband recurrent forecast achieves 1\% and 3\%. The gain is modest because fast fading is close to a first-order process whose innovations cannot be predicted. Mean absolute error does not improve at short delays (0.577 against 0.563 at two TTIs), as expected from a squared-error objective. The predictive intervals are somewhat too wide in the center: a nominal 80\% interval covers 87\% of outcomes at two TTIs.
+
+The scheduling benefit grows with delay. C2 saves 2.2 points of outage at two TTIs and 3.4 at six. With a current report the forecast has nothing to add, and quality is 0.2 lower with C2 than without it. The forecast should be bypassed in that case.
+
+\begin{figure*}[t]\centering\includegraphics[width=\textwidth]{figures/fig_c4.pdf}
+\caption{C4 (six seeds, policy held fixed). (a) Trade-off traced by the outage price. (b) Effect of the mission exponent on each content class.}\label{fig:c4}\end{figure*}
+
+\subsection{Outage Price and Mission Weight}
+Fig.~\ref{fig:c4}(a) traces the price. Raising it from 0 to 0.03 cuts outage from 27.8\% to 10.2\%. Beyond 0.03 outage saturates near 9.7\%, close to the BLER, and quality starts to fall. The upgraded curve lies above every baseline at equal outage. Fig.~\ref{fig:c4}(b) shows that the mission exponent moves quality between classes: at $\eta=0.5$ the high class gains 3.9\% and the low class loses 4.0\%. The gain over PF + C3 does not depend on this choice. At $\eta=0$ quality is 42.88 against 42.10 on the same seeds.
+
+\begin{figure*}[t]\centering\includegraphics[width=\textwidth]{figures/fig_sweeps.pdf}
+\caption{Fleet size, bandwidth and ladder step without retraining (six seeds, 95\% bands). The policy was trained with $K\le24$ and $N\le79$.}\label{fig:sweep}\end{figure*}
+
+\subsection{Scaling Without Retraining}
+Fig.~\ref{fig:sweep} varies fleet size, bandwidth and ladder step with the same trained policies. The upgraded scheduler has the lowest outage and the highest quality at every point, including $K=32$ and $40$ and $N=106$, which lie outside the training range. The margin is smallest when resources are scarce: at $N=25$ outage is 23.7\% against 32.5\% for PF + C3. A coarse 1~Mbps ladder raises outage for every method, since edge UAVs then need more RBs for the first step.
+
+\subsection{Complexity}
+On one core of a cloud server the upgraded scheduler takes 1.6~ms per TTI (range 1.5--2.0~ms), against 0.4~ms for PF + C3 and 0.6~ms for the previous PPO scheduler. This exceeds a 1~ms TTI. The code is Python with a compiled allocator, and forecasting takes about a third of the time. A deployment would need a native implementation or a forecast that is refreshed less often. Downlink signaling is unchanged, since the BS still sends only grants.
+
+\section{Limitations}
+The channel follows the structure of the 3GPP aerial model but is not a compliant implementation, and all results are simulated. The content parameters of the low and high classes are assumed values and not fits to measured video. With these values the ``high'' class also reaches better quality than the ``low'' class at equal bitrate above about 0.04~Mbps, which real complex scenes would not; measured rate--quality curves are needed before drawing conclusions per class. Mission weights are tied to content class. The outage price is tuned offline and does not adapt online. The DQN baseline was trained for fewer steps than in \cite{mao}. We consider one cell without inter-cell interference.
+
+\section{Conclusion}
+Per-UAV priorities, channel prediction and content awareness add little to a two-layer video scheduler when they only reweight a per-RB argmax. They become effective when they act on the ladder rate that the link will deliver: the allocator prices outage, uses per-RB forecasts with their uncertainty, and exposes per-UAV parameters that a small policy can learn. With the repair step and link model unchanged, outage falls from 22.4\% to 9.9\% with a small gain in quality. Future work includes measured rate--quality data, online price adaptation, a native real-time implementation and multi-cell operation.
+
+\begin{thebibliography}{99}
+\bibitem{mao} Z. Mao, W. Wu, and X. Shen, ``Learning-based radio resource management and bitrate adaptation for multi-UAV video surveillance over low-altitude wireless networks,'' \emph{IEEE J. Sel. Topics Signal Process.}, 2026, doi: 10.1109/JSTSP.2026.3706049.
+\bibitem{he} C. He, Z. Xie, and C. Tian, ``A QoE-oriented uplink allocation for multi-UAV video streaming,'' \emph{Sensors}, vol. 19, no. 15, art. 3394, 2019.
+\bibitem{chen} X. Chen, C. Huang, D. Feng, L. Luo, Y. Sun, and X.-G. Xia, ``QoE optimization for semantic self-correcting video transmission in multi-UAV networks,'' arXiv:2507.06717, 2025.
+\bibitem{miao} J. Miao, S. Bai, S. Mumtaz, Q. Zhang, and J. Mu, ``Utility-oriented optimization for video streaming in UAV-aided MEC network: A DRL approach,'' \emph{IEEE Trans. Green Commun. Netw.}, vol. 8, no. 2, pp. 878--889, 2024.
+\bibitem{leasch} F. Al-Tam, N. Correia, and J. Rodriguez, ``Learn to schedule (LEASCH): A deep reinforcement learning approach for radio resource scheduling in the 5G MAC layer,'' arXiv:2003.11003, 2020.
+\bibitem{kela} P. Kela, B. Liu, and A. Valcarce, ``From simulation to practice: Generalizable deep reinforcement learning for cellular schedulers,'' arXiv:2411.08529, 2025.
+\bibitem{smart} Q. An, S. Segarra, C. Dick, A. Sabharwal, and R. Doost-Mohammady, ``A deep reinforcement learning-based resource scheduler for massive MIMO networks,'' \emph{IEEE Trans. Mach. Learn. Commun. Netw.}, 2023, doi: 10.1109/TMLCN.2023.3313988.
+\bibitem{ye} X. Ye and L. Fu, ``Joint MCS adaptation and RB allocation in cellular networks based on deep reinforcement learning with stable matching,'' \emph{IEEE Trans. Mobile Comput.}, vol. 23, no. 1, pp. 549--565, 2024.
+\bibitem{deepsets} M. Zaheer \emph{et al.}, ``Deep sets,'' in \emph{Proc. NeurIPS}, 2017.
+\bibitem{avranas} A. Avranas, P. Ciblat, and M. Kountouris, ``Deep reinforcement learning for resource constrained multiclass scheduling in wireless networks,'' arXiv:2011.13634.
+\bibitem{bartoli} G. Bartoli and D. Marabissi, ``CQI prediction through recurrent neural network for UAV control information exchange under URLLC regime,'' \emph{IEEE Trans. Veh. Technol.}, vol. 71, no. 5, pp. 5101--5110, 2022.
+\bibitem{diaz} F. D\'iaz-Ruiz, F. J. Mart\'in-Vega, J. A. Cort\'es, G. G\'omez, and M. C. Aguayo, ``CSI prediction frameworks for enhanced 5G link adaptation: Performance--complexity trade-offs,'' arXiv:2511.20160, 2025.
+\bibitem{wang} K. Wang and A. Liu, ``Joint user priority and power scheduling for QoS-aware WMMSE precoding: A constrained-actor attentive-critic approach,'' arXiv:2506.16074, 2025.
+\bibitem{bura} A. Bura \emph{et al.}, ``Structured reinforcement learning for media streaming at the wireless edge,'' arXiv:2404.07315, 2024.
+\bibitem{zhang} W. Zhang, Y. Wen, Z. Chen, and A. Khisti, ``QoE-driven cache management for HTTP adaptive bit rate streaming over wireless networks,'' \emph{IEEE Trans. Multimedia}, vol. 15, no. 6, pp. 1431--1445, 2013.
+\bibitem{tr36777} 3GPP, ``Study on enhanced LTE support for aerial vehicles,'' TR 36.777.
+\bibitem{ts38214} 3GPP, ``NR; Physical layer procedures for data,'' TS 38.214.
+\bibitem{mo} J. Mo and J. Walrand, ``Fair end-to-end window-based congestion control,'' \emph{IEEE/ACM Trans. Netw.}, vol. 8, no. 5, pp. 556--567, 2000.
+\bibitem{salimans} T. Salimans, J. Ho, X. Chen, S. Sidor, and I. Sutskever, ``Evolution strategies as a scalable alternative to reinforcement learning,'' arXiv:1703.03864, 2017.
+\end{thebibliography}
+\end{document}

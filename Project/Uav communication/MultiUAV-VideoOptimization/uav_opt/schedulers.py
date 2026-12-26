@@ -56,6 +56,7 @@ def evaluate_scheduler(
     predictor: Optional[Any] = None,
     bitrates: Optional[np.ndarray] = None,
     fixed_alpha: float = 1.0,
+    controller: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """Evaluate one scheduling algorithm on an identical ChannelEpisode."""
     T, K, N = ep.cqi_obs.shape
@@ -300,6 +301,29 @@ def evaluate_scheduler(
                 olla_offsets=olla_off,
                 rbg_size=cfg.rbg_size,
                 init_owner=rr_owner,
+                content_marginal_c3=cfg.content_marginal_c3,
+                min_quality_threshold=cfg.min_quality_threshold,
+            )
+
+        elif mode == "Upgraded (C1-C5)":
+            # Upgraded C1 + C2 + C4 act only through the inputs of the unmodified C3 layer.
+            if controller is None:
+                raise ValueError("controller must be provided for 'Upgraded (C1-C5)'.")
+            cqi_plan, weights, owner = controller.decide(
+                ep, t, R_v_hist, n_ret, olla_off if olla_off is not None else np.zeros(K), th_true, float(bt_grid[0]), len(bt_grid)
+            )
+            alpha_hist[t] = controller.last["alpha"]
+            t_inner_start = time.perf_counter()
+            x_tk, _, R_mcs, R_v, bler = inner_layer_bitrate_aware(
+                cqi_plan, weights, ep.distances_2d[t], th_v, bt_v,
+                R_v_hist, t, bt_grid, rb_bandwidth_mhz=cfg.rb_bandwidth_mhz,
+                window_size=cfg.window_size_t0, var_penalty=cfg.var_penalty,
+                distance_boost=cfg.distance_boost, cqi_true_t=cqi_true_use,
+                enable_repair=cfg.enable_repair, prev_sum_k=win_prev_sum,
+                rb_cap_factor=cfg.rb_cap_factor, bler_steepness=cfg.bler_steepness,
+                uplink_power_cap=use_cap, power_ref_rbs=cfg.power_ref_rbs,
+                eesm_mcs=use_eesm, eesm_beta=cfg.eesm_beta, olla_offsets=olla_off,
+                rbg_size=cfg.rbg_size, init_owner=owner,
                 content_marginal_c3=cfg.content_marginal_c3,
                 min_quality_threshold=cfg.min_quality_threshold,
             )
