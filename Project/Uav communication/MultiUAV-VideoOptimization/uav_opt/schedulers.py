@@ -262,7 +262,7 @@ def evaluate_scheduler(
                 window_size=cfg.window_size_t0, var_penalty=cfg.var_penalty,
                 distance_boost=cfg.distance_boost, pred_cqi_mean=None,
                 cqi_true_t=cqi_true_use,
-                enable_repair=True, prev_sum_k=win_prev_sum,
+                enable_repair=cfg.enable_repair, prev_sum_k=win_prev_sum,
                 seed_rr_frac=cfg.rr_seed_frac, rb_cap_factor=cfg.rb_cap_factor, cqi_backoff=cfg.cqi_backoff,
                 bler_steepness=cfg.bler_steepness,
                 uplink_power_cap=use_cap,
@@ -310,23 +310,49 @@ def evaluate_scheduler(
             if controller is None:
                 raise ValueError("controller must be provided for 'Upgraded (C1-C5)'.")
             cqi_plan, weights, owner = controller.decide(
-                ep, t, R_v_hist, n_ret, olla_off if olla_off is not None else np.zeros(K), th_true, float(bt_grid[0]), len(bt_grid)
+                ep, t, R_v_hist, n_ret, olla_off if olla_off is not None else np.zeros(K), th_true, float(bt_grid[0]), len(bt_grid), harq
             )
             alpha_hist[t] = controller.last["alpha"]
             t_inner_start = time.perf_counter()
-            x_tk, _, R_mcs, R_v, bler = inner_layer_bitrate_aware(
-                cqi_plan, weights, ep.distances_2d[t], th_v, bt_v,
-                R_v_hist, t, bt_grid, rb_bandwidth_mhz=cfg.rb_bandwidth_mhz,
-                window_size=cfg.window_size_t0, var_penalty=cfg.var_penalty,
-                distance_boost=cfg.distance_boost, cqi_true_t=cqi_true_use,
-                enable_repair=cfg.enable_repair, prev_sum_k=win_prev_sum,
-                rb_cap_factor=cfg.rb_cap_factor, bler_steepness=cfg.bler_steepness,
-                uplink_power_cap=use_cap, power_ref_rbs=cfg.power_ref_rbs,
-                eesm_mcs=use_eesm, eesm_beta=cfg.eesm_beta, olla_offsets=olla_off,
-                rbg_size=cfg.rbg_size, init_owner=owner,
-                content_marginal_c3=cfg.content_marginal_c3,
-                min_quality_threshold=cfg.min_quality_threshold,
-            )
+            direct = getattr(controller, "direct", False)  # v3: the controller also chooses the MCS (C3 optional)
+            if direct:
+                if controller.use_c3:
+                    cqi_int = np.clip(np.rint(np.interp(cqi_plan, CQI_SE_TABLE[1:], np.arange(1.0, 16.0))), 1, 15).astype(int)
+                    x_c3 = inner_layer_bitrate_aware(
+                        cqi_int, weights, ep.distances_2d[t], th_v, bt_v, R_v_hist, t, bt_grid, rb_bandwidth_mhz=cfg.rb_bandwidth_mhz,
+                        window_size=cfg.window_size_t0, var_penalty=cfg.var_penalty, distance_boost=cfg.distance_boost,
+                        enable_repair=True, prev_sum_k=win_prev_sum, rb_cap_factor=cfg.rb_cap_factor, uplink_power_cap=use_cap,
+                        power_ref_rbs=cfg.power_ref_rbs, eesm_mcs=use_eesm, eesm_beta=cfg.eesm_beta, olla_offsets=olla_off,
+                        rbg_size=cfg.rbg_size, init_owner=owner, content_marginal_c3=cfg.content_marginal_c3,
+                        min_quality_threshold=cfg.min_quality_threshold,
+                    )[0]
+                    if x_c3.sum(axis=1).max() <= controller.max_rb:
+                        owner = np.where(x_c3.any(axis=0), x_c3.argmax(axis=0), -1)
+                    cqi_plan = controller.finish(owner, cqi_plan)
+                x_tk = np.zeros((K, N_eff), dtype=int)
+                used = np.flatnonzero(owner >= 0)
+                x_tk[owner[used], used] = 1
+                _, R_mcs, R_v, bler = compute_mcs_and_video_rate(
+                    x_tk, cqi_plan, bt_grid, cfg.rb_bandwidth_mhz, r_cqi_true=CQI_SE_TABLE[cqi_true_use], bler_steepness=cfg.bler_steepness,
+                    uplink_power_cap=use_cap, power_ref_rbs=cfg.power_ref_rbs, eesm_mcs=use_eesm, eesm_beta=cfg.eesm_beta, olla_offsets=olla_off,
+                )
+            for repair in (() if direct else (True, False) if cfg.enable_repair else (False,)):
+                x_tk, _, R_mcs, R_v, bler = inner_layer_bitrate_aware(
+                    cqi_plan, weights, ep.distances_2d[t], th_v, bt_v,
+                    R_v_hist, t, bt_grid, rb_bandwidth_mhz=cfg.rb_bandwidth_mhz,
+                    window_size=cfg.window_size_t0, var_penalty=cfg.var_penalty,
+                    distance_boost=cfg.distance_boost, cqi_true_t=cqi_true_use,
+                    enable_repair=repair, prev_sum_k=win_prev_sum,
+                    rb_cap_factor=cfg.rb_cap_factor, bler_steepness=cfg.bler_steepness,
+                    uplink_power_cap=use_cap, power_ref_rbs=cfg.power_ref_rbs,
+                    eesm_mcs=use_eesm, eesm_beta=cfg.eesm_beta, olla_offsets=olla_off,
+                    rbg_size=cfg.rbg_size, init_owner=owner,
+                    content_marginal_c3=cfg.content_marginal_c3,
+                    min_quality_threshold=cfg.min_quality_threshold,
+                )
+                # Same per-UAV RB limit for every stage: if the repair broke it, keep the allocation it started from.
+                if owner is None or x_tk.sum(axis=1).max() <= controller.max_rb:
+                    break
 
         elif mode == "Lyapunov-MU + C2-ACI + C3":
             use_pred = predictor is not None and cfg.use_predictor

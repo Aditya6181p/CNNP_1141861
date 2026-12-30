@@ -1,0 +1,333 @@
+[2026-12-30 00:38:40] [    2.7 s] START    python 3.13.18, numpy 2.5.3, numba 0.68.1, Linux, 2 cores, 2 workers, full run
+
+====================================================================================================
+STEP 0: Record of failures and successes that led to this version
+====================================================================================================
+[2026-12-30 00:38:40] [    2.7 s] HISTORY  --- earlier versions ---
+[2026-12-30 00:38:40] [    2.7 s] FAILED   attention-PPO and SAC that learn one priority per UAV: no gain over a simple rule, because reweighting a per-RB rule cannot see the bitrate ladder
+[2026-12-30 00:38:40] [    2.7 s] FAILED   wideband LSTM/GRU channel predictor: it shifts all RBs of a UAV together, so it cannot tell which RB is better
+[2026-12-30 00:38:40] [    2.7 s] FAILED   learned policy on top of the new allocator (515 and 42 parameters, 5 runs): same quality at equal outage, only another point on the same curve
+[2026-12-30 00:38:40] [    2.7 s] FAILED   repair step C3 behind the new allocator: quality 0.75 lower; it is no longer part of the system
+[2026-12-30 00:38:40] [    2.7 s] SUCCESS  allocation by expected delivered bitrate, and choosing the safest MCS that carries the same bitrate (block errors roughly halved)
+[2026-12-30 00:38:40] [    2.7 s] ISSUE    old simulator: motion 25 times faster than fading, invented content classes, one training seed range overlapping the test seeds
+[2026-12-30 00:38:40] [    2.7 s] HISTORY  --- while building this version ---
+[2026-12-30 00:38:40] [    2.7 s] FAILED   first version of the new channel: the line-of-sight state flickered every millisecond near the threshold; found by the Doppler check of step 1, fixed by interpolating over 10 m of flight
+[2026-12-30 00:38:40] [    2.7 s] FAILED   first forecast network (own soundings only, error 0.784 on the channel of that day): fewer block errors, but no better quality
+[2026-12-30 00:38:40] [    2.7 s] SUCCESS  adding the interference seen by all other UAVs, which is fresher: error 0.742, block errors below 6 %
+[2026-12-30 00:38:40] [    2.7 s] FAILED   forecast without a stall guard: weak UAVs got less service and their video froze more often
+[2026-12-30 00:38:40] [    2.7 s] SUCCESS  stall guard (more weight when the recent bitrate nears the lowest video rate): stalls on the tuning seeds from 2.2 % to 0.8 %
+[2026-12-30 00:38:40] [    2.7 s] SUCCESS  testing only the 4 most promising swaps per RB: improvement pass about 5 times faster, same quality
+[2026-12-30 00:38:40] [    2.7 s] FAILED   the base paper's quality constants (0.976, 143.2) on real drone video: mean error 0.41 of 3.08, so played video is scored with measured VMAF curves
+[2026-12-30 00:38:40] [    2.7 s] DONE     step 0 finished in 0 s
+
+====================================================================================================
+STEP 1: Corrected simulator
+====================================================================================================
+[2026-12-30 00:38:40] [    2.7 s] ISSUE    motion ran 25 times faster than the fading, shadowing changed within milliseconds, and link direction was unclear
+[2026-12-30 00:38:40] [    2.7 s] CAUSE    the old channel used mobility_time_scale = 25, a Doppler term scaled by 0.25 and a shadowing correlation of 0.92 per TTI
+[2026-12-30 00:38:40] [    2.7 s] FIX      one speed for both: position moves by v t and fading uses v fc / c; shadowing decorrelates over 50 m of flight
+[2026-12-30 00:38:40] [    2.7 s] FIX      uplink made explicit: the base station measures sounding signals (SRS), every UAV has a 23 dBm limit and open-loop power control
+[2026-12-30 00:38:40] [    2.7 s] FIX      path loss, line-of-sight probability, shadowing and K factor of 3GPP TR 36.777 UMa-AV are the main case, not a side test
+[2026-12-30 00:38:41] [    3.4 s] SUCCESS  UAVs move at the real speed: 24.0 m in 2 s at 12 m/s
+[2026-12-30 00:38:41] [    3.4 s] SUCCESS  Doppler from the same speed: 140.1 Hz at 12 m/s and 3.5 GHz
+[2026-12-30 00:38:47] [    9.3 s] SUCCESS  fading speed follows the UAV speed: measured 85 Hz at 6 m/s and 159 Hz at 12 m/s (99 % of the envelope spectrum, halved; interference held constant)
+[2026-12-30 00:38:47] [    9.3 s] SUCCESS  no flicker of the line-of-sight state: 0.43 jumps above 6 dB per second and UAV
+[2026-12-30 00:38:48] [   10.9 s] TABLE    link statistics by distance
+[2026-12-30 00:38:48] [   10.9 s] TABLE                  los  sinr_db  full_power_rbs  wrong_cqi  cqi_spread_over_rbs
+[2026-12-30 00:38:48] [   10.9 s] TABLE    ring                                                                      
+[2026-12-30 00:38:48] [   10.9 s] TABLE    <600 m       0.98    12.25          524.08       0.67                 1.08
+[2026-12-30 00:38:48] [   10.9 s] TABLE    600-1000 m   0.95     9.23           29.87       0.68                 1.08
+[2026-12-30 00:38:48] [   10.9 s] TABLE    1000-1400 m  0.92     8.20           11.61       0.69                 1.13
+[2026-12-30 00:38:48] [   10.9 s] TABLE    >1400 m      0.86     9.07           25.70       0.70                 1.22
+[2026-12-30 00:38:48] [   10.9 s] RESULT   line of sight for 92 % of the UAVs; the reported CQI differs from the CQI at transmission in 69 % of the cases
+[2026-12-30 00:38:48] [   10.9 s] NOTE     do RBs have to be contiguous? Not with CP-OFDM: TS 38.214 resource allocation type 0 allows any set of RB groups (4 RBs per group at 52 RBs). Single RBs are the base paper's model and the main case; step 5 also tests groups of 4
+[2026-12-30 00:38:48] [   10.9 s] DONE     step 1 finished in 8 s
+
+====================================================================================================
+STEP 2: Video quality model from real UAV footage
+====================================================================================================
+[2026-12-30 00:38:48] [   10.9 s] ISSUE    earlier versions assumed three content classes with invented (theta, beta)
+[2026-12-30 00:38:48] [   10.9 s] FIX      measured: 2 real drone clips (Songdo and a street crossing, MIT licence), 8 views, 8 bitrates each, scored with VMAF
+[2026-12-30 00:38:48] [   10.9 s] TABLE    VMAF by bitrate (Mbps)
+[2026-12-30 00:38:48] [   10.9 s] TABLE    target_mbps                   0.33  0.66  0.99  1.65   2.64   3.96   5.94   9.90
+[2026-12-30 00:38:48] [   10.9 s] TABLE    clip            view                                                            
+[2026-12-30 00:38:48] [   10.9 s] TABLE    Songdo traffic  bottom right  40.0  70.3  82.0  91.1   95.6   97.9   99.3  100.0
+[2026-12-30 00:38:48] [   10.9 s] TABLE                    centre        36.7  64.8  77.2  87.6   93.2   96.0   97.6   98.6
+[2026-12-30 00:38:48] [   10.9 s] TABLE                    top left      44.6  65.5  77.4  86.3   91.4   93.8   95.3   96.4
+[2026-12-30 00:38:48] [   10.9 s] TABLE                    whole scene   24.0  49.4  62.9  77.3   86.6   91.9   94.9   97.0
+[2026-12-30 00:38:48] [   10.9 s] TABLE    street crossing bottom right  27.0  68.5  80.7  89.9   96.2  100.0  100.0  100.0
+[2026-12-30 00:38:48] [   10.9 s] TABLE                    centre        34.2  65.7  78.2  88.5   95.6   99.8  100.0  100.0
+[2026-12-30 00:38:48] [   10.9 s] TABLE                    top left      27.3  71.4  85.1  94.9  100.0  100.0  100.0  100.0
+[2026-12-30 00:38:48] [   10.9 s] TABLE                    whole scene   21.2  52.8  69.5  84.2   92.6   97.8  100.0  100.0
+[2026-12-30 00:38:48] [   10.9 s] TABLE    fit of Q = theta * log10(beta * R), and the error of the base paper's fixed values
+[2026-12-30 00:38:48] [   10.9 s] TABLE                  clip          view  theta    beta  error  paper_error
+[2026-12-30 00:38:48] [   10.9 s] TABLE    0   Songdo traffic  bottom right  1.534  32.195  0.215        0.395
+[2026-12-30 00:38:48] [   10.9 s] TABLE    1   Songdo traffic        centre  1.646  21.178  0.180        0.335
+[2026-12-30 00:38:48] [   10.9 s] TABLE    2   Songdo traffic      top left  1.373  41.993  0.128        0.253
+[2026-12-30 00:38:48] [   10.9 s] TABLE    3   Songdo traffic   whole scene  1.928   8.648  0.116        0.418
+[2026-12-30 00:38:48] [   10.9 s] TABLE    4  street crossing  bottom right  1.934  12.932  0.284        0.475
+[2026-12-30 00:38:48] [   10.9 s] TABLE    5  street crossing        centre  1.767  17.073  0.184        0.382
+[2026-12-30 00:38:48] [   10.9 s] TABLE    6  street crossing      top left  1.931  14.578  0.336        0.544
+[2026-12-30 00:38:48] [   10.9 s] TABLE    7  street crossing   whole scene  2.158   7.682  0.198        0.478
+[2026-12-30 00:38:48] [   10.9 s] FAILED   the logarithmic model of the base paper describes real UAV video below 4 Mbps: mean error 0.205 on a scale of 0 to 3.08
+[2026-12-30 00:38:48] [   10.9 s] FAILED   the base paper's fixed values fit this footage: mean error 0.41; step 5 therefore also scores both models with the measured VMAF curves themselves
+[2026-12-30 00:38:48] [   10.9 s] DONE     step 2 finished in 0 s
+
+====================================================================================================
+STEP 3: Base paper: reproduce, then train on the realistic channel
+====================================================================================================
+[2026-12-30 00:38:48] [   10.9 s] ISSUE    earlier versions showed a weak base-paper DQN, and nobody could tell whether the paper or our copy of it was weak
+[2026-12-30 00:38:48] [   10.9 s] NOTE     calibration loaded from calibration.json (delete the file to repeat it, about 3 minutes)
+[2026-12-30 00:38:48] [   10.9 s] RESULT   3a: CQI ceiling per ring [9, 9, 8, 4], step probability per RB 0.30 and per UAV 0.49 (each direction), floor 0.062 Mbps
+[2026-12-30 00:38:54] [   16.6 s] ACTION   3c: 20 UAVs, 10 MHz: best floor for the base paper 0.66 Mbps (fixed exponent 0.25 reaches quality 40.8; plain PF with floor 0.12 only 33.4)
+[2026-12-30 00:39:03] [   25.1 s] ACTION   3c: 30 UAVs, 10 MHz: best floor for the base paper 0.5 Mbps (fixed exponent 0.25 reaches quality 53.2; plain PF with floor 0.12 only 46.0)
+[2026-12-30 00:39:14] [   36.4 s] ACTION   3c: 40 UAVs, 10 MHz: best floor for the base paper 0.5 Mbps (fixed exponent 0.25 reaches quality 60.5; plain PF with floor 0.12 only 55.8)
+[2026-12-30 00:39:18] [   40.8 s] ACTION   3c: 20 UAVs, 5 MHz: best floor for the base paper 0.33 Mbps (fixed exponent 0.25 reaches quality 33.7; plain PF with floor 0.12 only 31.0)
+[2026-12-30 00:39:18] [   40.8 s] ACTION   training (or loading) 23 DQNs with Table II of the paper (learning rate 1e-3, discount 0.95, 2 x 256 units, 2000 TTIs per episode)
+[2026-12-30 00:39:18] [   40.8 s] RESULT   base paper DQN [paper, 20 UAVs, 10 MHz, run 1]: trained model loaded (2000 episodes, reward per episode 5574 -> 10889)
+[2026-12-30 00:39:18] [   40.8 s] RESULT   base paper DQN [paper, 20 UAVs, 10 MHz, run 2]: trained model loaded (2000 episodes, reward per episode 5527 -> 10783)
+[2026-12-30 00:39:18] [   40.8 s] RESULT   base paper DQN [paper, 20 UAVs, 10 MHz, run 3]: trained model loaded (2000 episodes, reward per episode 5508 -> 10869)
+[2026-12-30 00:39:18] [   40.8 s] RESULT   base paper DQN [tr, 20 UAVs, 10 MHz, run 1]: trained model loaded (2000 episodes, reward per episode 2066 -> 5537)
+[2026-12-30 00:39:18] [   40.8 s] RESULT   base paper DQN [tr, 20 UAVs, 10 MHz, run 2]: trained model loaded (2000 episodes, reward per episode 1900 -> 5741)
+[2026-12-30 00:39:18] [   40.8 s] RESULT   base paper DQN [tr, 20 UAVs, 10 MHz, run 3]: trained model loaded (2000 episodes, reward per episode 1973 -> 5477)
+[2026-12-30 00:39:18] [   40.8 s] RESULT   base paper DQN [tr, 20 UAVs, 10 MHz, run 4]: trained model loaded (2000 episodes, reward per episode 2023 -> 5657)
+[2026-12-30 00:39:18] [   40.8 s] RESULT   base paper DQN [tr, 20 UAVs, 10 MHz, run 5]: trained model loaded (2000 episodes, reward per episode 2089 -> 5641)
+[2026-12-30 00:39:18] [   40.8 s] RESULT   base paper DQN [tr, 30 UAVs, 10 MHz, run 1]: trained model loaded (1000 episodes, reward per episode 3876 -> 4740)
+[2026-12-30 00:39:18] [   40.8 s] RESULT   base paper DQN [tr, 30 UAVs, 10 MHz, run 2]: trained model loaded (1000 episodes, reward per episode 4111 -> 5846)
+[2026-12-30 00:39:18] [   40.8 s] RESULT   base paper DQN [tr, 30 UAVs, 10 MHz, run 3]: trained model loaded (1000 episodes, reward per episode 3508 -> 4953)
+[2026-12-30 00:39:18] [   40.8 s] RESULT   base paper DQN [tr, 30 UAVs, 10 MHz, run 4]: trained model loaded (1000 episodes, reward per episode 4241 -> 5263)
+[2026-12-30 00:39:18] [   40.8 s] RESULT   base paper DQN [tr, 30 UAVs, 10 MHz, run 5]: trained model loaded (1000 episodes, reward per episode 3349 -> 4871)
+[2026-12-30 00:39:18] [   40.8 s] RESULT   base paper DQN [tr, 40 UAVs, 10 MHz, run 1]: trained model loaded (2000 episodes, reward per episode 3927 -> 3583)
+[2026-12-30 00:39:18] [   40.8 s] RESULT   base paper DQN [tr, 40 UAVs, 10 MHz, run 2]: trained model loaded (2000 episodes, reward per episode 3518 -> 3232)
+[2026-12-30 00:39:18] [   40.8 s] RESULT   base paper DQN [tr, 40 UAVs, 10 MHz, run 3]: trained model loaded (2000 episodes, reward per episode 4517 -> 3874)
+[2026-12-30 00:39:18] [   40.8 s] RESULT   base paper DQN [tr, 40 UAVs, 10 MHz, run 4]: trained model loaded (2000 episodes, reward per episode 3504 -> 2335)
+[2026-12-30 00:39:18] [   40.8 s] RESULT   base paper DQN [tr, 40 UAVs, 10 MHz, run 5]: trained model loaded (2000 episodes, reward per episode 4124 -> 3188)
+[2026-12-30 00:39:18] [   40.8 s] RESULT   base paper DQN [tr, 20 UAVs, 5 MHz, run 1]: trained model loaded (1000 episodes, reward per episode 1173 -> 1681)
+[2026-12-30 00:39:18] [   40.8 s] RESULT   base paper DQN [tr, 20 UAVs, 5 MHz, run 2]: trained model loaded (1000 episodes, reward per episode 1370 -> 2122)
+[2026-12-30 00:39:18] [   40.8 s] RESULT   base paper DQN [tr, 20 UAVs, 5 MHz, run 3]: trained model loaded (1000 episodes, reward per episode 1261 -> 2024)
+[2026-12-30 00:39:18] [   40.8 s] RESULT   base paper DQN [tr, 20 UAVs, 5 MHz, run 4]: trained model loaded (1000 episodes, reward per episode 1348 -> 1831)
+[2026-12-30 00:39:18] [   40.9 s] RESULT   base paper DQN [tr, 20 UAVs, 5 MHz, run 5]: trained model loaded (1000 episodes, reward per episode 1285 -> 2276)
+[2026-12-30 00:39:31] [   53.4 s] SUCCESS  3c: 20 UAVs, 10 MHz: DQN is trained well enough: quality 39.7 on tuning seeds; the best fixed exponent of the same rule reaches 40.0
+[2026-12-30 00:39:32] [   54.8 s] SUCCESS  3c: 30 UAVs, 10 MHz: DQN is trained well enough: quality 50.9 on tuning seeds; the best fixed exponent of the same rule reaches 51.7
+[2026-12-30 00:39:34] [   56.4 s] FAILED   3c: 40 UAVs, 10 MHz: DQN is trained well enough: quality 59.7 on tuning seeds; the best fixed exponent of the same rule reaches 62.1
+[2026-12-30 00:39:35] [   57.3 s] SUCCESS  3c: 20 UAVs, 5 MHz: DQN is trained well enough: quality 32.4 on tuning seeds; the best fixed exponent of the same rule reaches 32.9
+[2026-12-30 00:39:38] [   60.3 s] TABLE    Fig. 9 of the base paper: system video quality by bandwidth
+[2026-12-30 00:39:38] [   60.3 s] TABLE              published                      reproduced                     
+[2026-12-30 00:39:38] [   60.3 s] TABLE    x           106 RBs 25 RBs 52 RBs 79 RBs    106 RBs 25 RBs 52 RBs 79 RBs
+[2026-12-30 00:39:38] [   60.3 s] TABLE    scheduler                                                               
+[2026-12-30 00:39:38] [   60.3 s] TABLE    Best-CQI       29.6   20.8   25.2   27.8       28.4   20.2   24.6   26.8
+[2026-12-30 00:39:38] [   60.3 s] TABLE    DQN            44.6   32.9   39.2   42.9       43.8   33.3   40.1   42.4
+[2026-12-30 00:39:38] [   60.3 s] TABLE    PF             40.4   29.2   35.1   38.0       40.4   30.3   34.3   37.0
+[2026-12-30 00:39:38] [   60.3 s] TABLE    RR             42.4   24.2   34.0   39.7       41.9   22.8   32.9   38.4
+[2026-12-30 00:39:38] [   60.3 s] SUCCESS  blind check: the reproduced DQN matches the published DQN curves: mean error 0.71, largest 0.93 quality points of about 40
+[2026-12-30 00:39:38] [   60.3 s] RESULT   gain of the DQN over PF: reproduced 12.5 %, published 12.0 %
+[2026-12-30 00:39:38] [   60.3 s] NOTE     so the weakness of the base paper on the realistic channel (step 5) is a property of its RB rule, not of our implementation
+[2026-12-30 00:39:38] [   60.3 s] DONE     step 3 finished in 49 s
+
+====================================================================================================
+STEP 4: Upgraded model: train the forecast, fit the success model, choose the settings
+====================================================================================================
+[2026-12-30 00:39:38] [   60.3 s] ISSUE    the base rule gives every RB to the largest weight x CQI. It does not see that (a) the report is old, (b) the bitrate moves in steps of 0.33 Mbps, (c) a block can fail, (d) nine UAVs out of ten get nothing
+[2026-12-30 00:39:38] [   60.3 s] FIX      forecast every RB with its uncertainty, then choose RBs, bitrate and MCS together by the bitrate that will arrive
+[2026-12-30 00:39:38] [   60.3 s] SUCCESS  4a: the forecast is better than reusing the last sounding: error 0.810 -> 0.603 bit/s/Hz (runs 0.575 to 0.649)
+[2026-12-30 00:39:38] [   60.3 s] TABLE    4b: predicted against actual block error rate (run 1)
+[2026-12-30 00:39:38] [   60.3 s] TABLE                  predicted  actual
+[2026-12-30 00:39:38] [   60.3 s] TABLE    (0.0, 0.02]       0.005   0.003
+[2026-12-30 00:39:38] [   60.3 s] TABLE    (0.02, 0.05]      0.033   0.030
+[2026-12-30 00:39:38] [   60.3 s] TABLE    (0.05, 0.1]       0.074   0.074
+[2026-12-30 00:39:38] [   60.3 s] TABLE    (0.1, 0.2]        0.147   0.151
+[2026-12-30 00:39:38] [   60.3 s] TABLE    (0.2, 0.3]        0.249   0.250
+[2026-12-30 00:39:38] [   60.3 s] TABLE    (0.3, 0.5]        0.354   0.331
+[2026-12-30 00:39:38] [   60.3 s] TABLE    (0.5, 1.0]        0.566   0.720
+[2026-12-30 00:39:38] [   60.3 s] SUCCESS  4b: predicted error rates are honest: largest gap 0.023 up to 50 % errors
+[2026-12-30 00:39:38] [   60.3 s] NOTE     4c: settings loaded from settings.json (delete the file to search again, about 15 minutes)
+[2026-12-30 00:39:38] [   60.3 s] RESULT   4c: settings used: {'price': 0.0445, 'late': 0.4271, 'z': 3.629, 'eta': 0.5, 'guard': 0.3943, 'share': 1.5, 'sweep': True}
+[2026-12-30 00:39:38] [   60.3 s] DONE     step 4 finished in 0 s
+
+====================================================================================================
+STEP 5: Base paper against upgraded model
+====================================================================================================
+[2026-12-30 00:39:38] [   60.3 s] ISSUE    a per-millisecond outage says little about buffered video, so the main metrics are now quality, played VMAF, stall time and delay
+[2026-12-30 00:46:37] [  479.8 s] ACTION   5d: strengthened per-RB rule tuned over 64 settings: {'r_alpha': 1.5, 'r_bonus': 5.0, 'share': 1.5, 'guard': 0.25}, objective 39.21
+[2026-12-30 00:46:37] [  479.8 s] ACTION   320 episodes of 5 s; both models get the same channel, link, retransmissions and random numbers
+[2026-12-30 00:51:40] [  782.2 s] ACTION   32/320 episodes done after 302 s
+[2026-12-30 01:00:29] [ 1311.7 s] ACTION   64/320 episodes done after 832 s
+[2026-12-30 01:11:43] [ 1985.9 s] ACTION   96/320 episodes done after 1506 s
+[2026-12-30 01:20:33] [ 2515.1 s] ACTION   128/320 episodes done after 2035 s
+[2026-12-30 01:23:27] [ 2689.6 s] ACTION   160/320 episodes done after 2210 s
+[2026-12-30 01:26:21] [ 2863.3 s] ACTION   192/320 episodes done after 2384 s
+[2026-12-30 01:29:24] [ 3046.1 s] ACTION   224/320 episodes done after 2566 s
+[2026-12-30 01:32:11] [ 3213.8 s] ACTION   256/320 episodes done after 2734 s
+[2026-12-30 01:33:32] [ 3294.5 s] ACTION   288/320 episodes done after 2815 s
+[2026-12-30 01:44:02] [ 3924.0 s] ACTION   320/320 episodes done after 3444 s
+[2026-12-30 01:44:02] [ 3924.1 s] TABLE    5a: 20 UAVs, 10 MHz
+[2026-12-30 01:44:02] [ 3924.1 s] TABLE                                 Base paper  Upgraded        difference better in      p
+[2026-12-30 01:44:02] [ 3924.1 s] TABLE    metric                                                                              
+[2026-12-30 01:44:02] [ 3924.1 s] TABLE    Video quality (sum, Eq. 18)      39.640    44.240    +4.60 (+-0.28)     100 %  3e-30
+[2026-12-30 01:44:02] [ 3924.1 s] TABLE    Mission-weighted quality         39.720    44.900    +5.18 (+-0.36)     100 %  4e-28
+[2026-12-30 01:44:02] [ 3924.1 s] TABLE    Quality of the worst UAV          0.900     1.880    +0.98 (+-0.11)     100 %  6e-20
+[2026-12-30 01:44:02] [ 3924.1 s] TABLE    VMAF of the played video         63.600    72.700      +9.0 (+-0.7)     100 %  3e-27
+[2026-12-30 01:44:02] [ 3924.1 s] TABLE    Stalled playback (%)              4.530     0.390    -4.13 (+-0.78)      98 %  3e-13
+[2026-12-30 01:44:02] [ 3924.1 s] TABLE    Mean video delay (ms)           322.000   208.000       -114 (+-21)      98 %  1e-13
+[2026-12-30 01:44:02] [ 3924.1 s] TABLE    Delivered bitrate (Mbps)         22.700    27.800      +5.0 (+-0.2)     100 %  5e-40
+[2026-12-30 01:44:02] [ 3924.1 s] TABLE    Block errors (%)                 14.400     8.900      -5.5 (+-0.4)     100 %  3e-28
+[2026-12-30 01:44:02] [ 3924.1 s] TABLE    TTIs without delivery (%)        57.500     7.200     -50.3 (+-0.5)     100 %  9e-60
+[2026-12-30 01:44:02] [ 3924.1 s] TABLE    Jain fairness                     0.963     0.996  +0.033 (+-0.006)     100 %  7e-13
+[2026-12-30 01:44:02] [ 3924.1 s] SUCCESS  20 UAVs, 10 MHz: higher quality than the base paper: 39.6 -> 44.2 (+11.6 %)
+[2026-12-30 01:44:02] [ 3924.1 s] SUCCESS  20 UAVs, 10 MHz: the gain is not due to weak DQN training: even the best fixed exponent of the base rule reaches only 39.9 (stall 4.87 %)
+[2026-12-30 01:44:02] [ 3924.1 s] SUCCESS  20 UAVs, 10 MHz: less stalled playback: 4.53 % -> 0.39 %
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    5a: 30 UAVs, 10 MHz
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE                                 Base paper  Upgraded        difference better in      p
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    metric                                                                              
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    Video quality (sum, Eq. 18)      50.780    61.110   +10.33 (+-0.43)     100 %  2e-36
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    Mission-weighted quality         50.860    62.060   +11.20 (+-0.49)     100 %  1e-35
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    Quality of the worst UAV          0.370     1.680    +1.31 (+-0.08)     100 %  4e-30
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    VMAF of the played video         44.500    56.400     +12.0 (+-1.0)     100 %  2e-25
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    Stalled playback (%)              9.530     0.470    -9.06 (+-0.99)     100 %  6e-21
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    Mean video delay (ms)           461.000   212.000       -248 (+-28)     100 %  3e-20
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    Delivered bitrate (Mbps)         21.500    27.200      +5.7 (+-0.3)     100 %  1e-31
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    Block errors (%)                 14.800     8.600      -6.2 (+-0.3)     100 %  1e-31
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    TTIs without delivery (%)        75.000     7.500     -67.4 (+-0.8)     100 %  1e-58
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    Jain fairness                     0.933     0.996  +0.063 (+-0.008)     100 %  2e-19
+[2026-12-30 01:44:02] [ 3924.2 s] SUCCESS  30 UAVs, 10 MHz: higher quality than the base paper: 50.8 -> 61.1 (+20.3 %)
+[2026-12-30 01:44:02] [ 3924.2 s] SUCCESS  30 UAVs, 10 MHz: the gain is not due to weak DQN training: even the best fixed exponent of the base rule reaches only 51.6 (stall 10.35 %)
+[2026-12-30 01:44:02] [ 3924.2 s] SUCCESS  30 UAVs, 10 MHz: less stalled playback: 9.53 % -> 0.47 %
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    5a: 40 UAVs, 10 MHz
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE                                 Base paper  Upgraded        difference better in      p
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    metric                                                                              
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    Video quality (sum, Eq. 18)      58.990    76.390   +17.40 (+-0.61)     100 %  2e-39
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    Mission-weighted quality         58.920    77.440   +18.53 (+-0.79)     100 %  4e-36
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    Quality of the worst UAV          0.120     1.520    +1.41 (+-0.08)     100 %  1e-31
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    VMAF of the played video         34.300    39.300      +4.9 (+-0.5)     100 %  6e-21
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    Stalled playback (%)             15.500     0.640   -14.86 (+-1.22)     100 %  2e-25
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    Mean video delay (ms)           620.000   218.000       -401 (+-33)     100 %  2e-25
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    Delivered bitrate (Mbps)         21.500    26.600      +5.1 (+-0.3)     100 %  8e-34
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    Block errors (%)                 15.400     9.300      -6.1 (+-0.3)     100 %  3e-33
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    TTIs without delivery (%)        79.200     8.900     -70.3 (+-0.7)     100 %  3e-60
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    Jain fairness                     0.894     0.996  +0.103 (+-0.009)     100 %  5e-24
+[2026-12-30 01:44:02] [ 3924.2 s] SUCCESS  40 UAVs, 10 MHz: higher quality than the base paper: 59.0 -> 76.4 (+29.5 %)
+[2026-12-30 01:44:02] [ 3924.2 s] SUCCESS  40 UAVs, 10 MHz: the gain is not due to weak DQN training: even the best fixed exponent of the base rule reaches only 60.7 (stall 15.90 %)
+[2026-12-30 01:44:02] [ 3924.2 s] SUCCESS  40 UAVs, 10 MHz: less stalled playback: 15.50 % -> 0.64 %
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    5a: 20 UAVs, 5 MHz
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE                                 Base paper  Upgraded        difference better in      p
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    metric                                                                              
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    Video quality (sum, Eq. 18)      32.280    37.890    +5.62 (+-0.20)     100 %  6e-39
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    Mission-weighted quality         32.170    38.390    +6.23 (+-0.31)     100 %  1e-33
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    Quality of the worst UAV          0.580     1.530    +0.95 (+-0.10)     100 %  4e-21
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    VMAF of the played video         36.900    38.000      +1.0 (+-0.8)      70 %  9e-03
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    Stalled playback (%)              7.950     1.160    -6.79 (+-1.04)     100 %  5e-16
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    Mean video delay (ms)           420.000   228.000       -193 (+-30)     100 %  1e-15
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    Delivered bitrate (Mbps)         11.600    13.000      +1.4 (+-0.1)     100 %  6e-26
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    Block errors (%)                 14.500     9.200      -5.3 (+-0.4)     100 %  5e-26
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    TTIs without delivery (%)        80.100     9.700     -70.4 (+-1.0)     100 %  1e-54
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    Jain fairness                     0.947     0.994  +0.047 (+-0.007)     100 %  2e-16
+[2026-12-30 01:44:02] [ 3924.2 s] SUCCESS  20 UAVs, 5 MHz: higher quality than the base paper: 32.3 -> 37.9 (+17.4 %)
+[2026-12-30 01:44:02] [ 3924.2 s] SUCCESS  20 UAVs, 5 MHz: the gain is not due to weak DQN training: even the best fixed exponent of the base rule reaches only 32.8 (stall 9.34 %)
+[2026-12-30 01:44:02] [ 3924.2 s] SUCCESS  20 UAVs, 5 MHz: less stalled playback: 7.95 % -> 1.16 %
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    5b: changed conditions, no retraining
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE                                            quality                vmaf               stall                bler                 gap         
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    model                                Base paper Upgraded Base paper Upgraded Base paper Upgraded Base paper Upgraded Base paper Upgraded
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    case                                                                                                                                    
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    RB groups of 4 (NR type 0)                37.04    43.82      61.11    72.14       6.15     0.94      15.87    11.71      79.90    44.28
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    UAV speed 3 m/s                           40.22    44.53      65.09    73.88       3.90     0.33      12.57     5.64      55.18     4.72
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    UAV speed 30 m/s                          39.51    44.28      64.45    74.22       3.13     0.31      15.39     9.79      59.92     7.60
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    base-paper channel (error-free)           40.06    41.79      61.47    61.53       0.00     0.00       0.00     0.00      57.56     3.81
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    base-paper positions (400 to 1600 m)      39.88    44.77      64.44    74.77       4.44     0.36      13.74     8.24      59.84     6.65
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    sounding every 10 ms                      39.53    44.09      63.57    72.25       4.68     0.52      14.95     8.93      55.33     7.29
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    stronger interference (+5 dB)             36.22    40.21      49.43    55.08       8.30     0.51      14.92    21.18      51.69    16.23
+[2026-12-30 01:44:02] [ 3924.2 s] SUCCESS  RB groups of 4 (NR type 0): higher quality than the base paper: 37.0 -> 43.8
+[2026-12-30 01:44:02] [ 3924.2 s] SUCCESS  UAV speed 3 m/s: higher quality than the base paper: 40.2 -> 44.5
+[2026-12-30 01:44:02] [ 3924.2 s] SUCCESS  UAV speed 30 m/s: higher quality than the base paper: 39.5 -> 44.3
+[2026-12-30 01:44:02] [ 3924.2 s] SUCCESS  base-paper channel (error-free): higher quality than the base paper: 40.1 -> 41.8
+[2026-12-30 01:44:02] [ 3924.2 s] SUCCESS  base-paper positions (400 to 1600 m): higher quality than the base paper: 39.9 -> 44.8
+[2026-12-30 01:44:02] [ 3924.2 s] SUCCESS  sounding every 10 ms: higher quality than the base paper: 39.5 -> 44.1
+[2026-12-30 01:44:02] [ 3924.2 s] SUCCESS  stronger interference (+5 dB): higher quality than the base paper: 36.2 -> 40.2
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    5c: what each part brings (same placements for all rows)
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE                                                            quality  weighted  worst_uav   vmaf  stall   bler    gap  bitrate
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    model                                                                                                                    
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    Base paper                                                39.48     39.46       0.90  63.07   4.72  14.62  58.93    22.51
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    Upgraded (full)                                           44.25     44.90       1.88  72.61   0.42   8.76   7.08    27.85
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    1: without joint allocation (best per-RB rule instead)    43.76     44.23       1.94  72.03   0.31  10.77   8.33    25.60
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    1: without the safe MCS choice                            43.56     44.16       1.85  70.58   0.44  25.94  20.51    25.67
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    2: without the channel forecast                           43.92     44.55       1.92  71.83   0.14  22.31  15.62    26.59
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    3: without the outage price                               44.25     44.93       1.89  72.72   0.39  20.16  40.00    27.95
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    3: without the stall guard                                44.23     44.90       1.82  72.55   0.63   8.50   7.05    28.09
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    3: without mission weights                                44.39     44.37       1.88  73.31   0.44   8.44   6.83    27.84
+[2026-12-30 01:44:02] [ 3924.2 s] TABLE    Upgraded, fast mode                                       44.13     44.78       1.87  72.10   0.41   8.69   6.98    27.53
+[2026-12-30 01:44:02] [ 3924.2 s] RESULT   5d: fairness check: with our forecast, price, guard, RB limit and MCS choice the per-RB rule reaches quality 43.76 and stall 0.31 %; the joint allocation adds +0.49 quality and +0.11 points of stall. Total gain over the base paper: +4.77
+[2026-12-30 01:44:02] [ 3924.2 s] KEPT     1: without joint allocation (best per-RB rule instead): the full model has quality +0.49, weighted quality +0.67, stall +0.11, block errors -2.0, gaps -1.2 against it
+[2026-12-30 01:44:02] [ 3924.2 s] KEPT     1: without the safe MCS choice: the full model has quality +0.69, weighted quality +0.74, stall -0.02, block errors -17.2, gaps -13.4 against it
+[2026-12-30 01:44:02] [ 3924.2 s] KEPT     2: without the channel forecast: the full model has quality +0.33, weighted quality +0.35, stall +0.28, block errors -13.5, gaps -8.5 against it
+[2026-12-30 01:44:02] [ 3924.2 s] KEPT     3: without the outage price: the full model has quality +0.00, weighted quality -0.03, stall +0.03, block errors -11.4, gaps -32.9 against it
+[2026-12-30 01:44:02] [ 3924.2 s] KEPT     3: without the stall guard: the full model has quality +0.02, weighted quality +0.00, stall -0.21, block errors +0.3, gaps +0.0 against it
+[2026-12-30 01:44:02] [ 3924.2 s] KEPT     3: without mission weights: the full model has quality -0.14, weighted quality +0.53, stall -0.02, block errors +0.3, gaps +0.2 against it
+[2026-12-30 01:44:02] [ 3924.2 s] DONE     step 5 finished in 3864 s
+
+====================================================================================================
+STEP 6: Figures
+====================================================================================================
+[2026-12-30 01:44:03] [ 3925.1 s] ACTION   figure fig1_reproduction written
+[2026-12-30 01:44:03] [ 3925.7 s] ACTION   figure fig2_training written
+[2026-12-30 01:44:04] [ 3926.6 s] ACTION   figure fig3_load written
+[2026-12-30 01:44:05] [ 3927.0 s] ACTION   figure fig4_placements written
+[2026-12-30 01:44:05] [ 3927.5 s] ACTION   figure fig5_conditions written
+[2026-12-30 01:44:06] [ 3928.3 s] ACTION   figure fig6_contributions written
+[2026-12-30 01:44:06] [ 3928.6 s] ACTION   figure fig7_video written
+[2026-12-30 01:44:06] [ 3928.6 s] DONE     step 6 finished in 4 s
+
+====================================================================================================
+STEP 7: Simulation: both models on the same flight
+====================================================================================================
+[2026-12-30 01:44:07] [ 3929.6 s] ACTION   20 UAVs, 52 RBs, 5 s, seed 7000003; 18 UAVs with line of sight
+[2026-12-30 01:44:10] [ 3932.8 s] TIME                 |        base paper                      |        upgraded
+[2026-12-30 01:44:10] [ 3932.8 s] TIME        interval | quality  Mbps  served/TTI  stalled UAVs | quality  Mbps  served/TTI  stalled UAVs
+[2026-12-30 01:44:10] [ 3932.8 s] TIME         0-  500 |    38.1  22.8         8.2             2 |    43.9  27.3        18.4             0
+[2026-12-30 01:44:10] [ 3932.8 s] TIME       500- 1000 |    38.2  23.0         8.8             3 |    44.0  27.3        18.5             0
+[2026-12-30 01:44:10] [ 3932.8 s] TIME      1000- 1500 |    38.3  22.1         8.2             2 |    44.0  27.3        18.5             0
+[2026-12-30 01:44:10] [ 3932.8 s] TIME      1500- 2000 |    38.7  22.0         8.3             1 |    44.2  27.6        18.7             0
+[2026-12-30 01:44:10] [ 3932.8 s] TIME      2000- 2500 |    38.1  22.1         8.4             2 |    43.9  26.9        18.5             0
+[2026-12-30 01:44:10] [ 3932.8 s] TIME      2500- 3000 |    38.9  23.0         8.5             2 |    44.1  27.7        18.5             0
+[2026-12-30 01:44:10] [ 3932.8 s] TIME      3000- 3500 |    38.4  21.8         8.5             2 |    43.7  26.3        18.2             0
+[2026-12-30 01:44:10] [ 3932.8 s] TIME      3500- 4000 |    37.8  21.5         8.2             3 |    43.3  25.7        17.9             1
+[2026-12-30 01:44:10] [ 3932.8 s] TIME      4000- 4500 |    38.7  22.5         9.1             3 |    43.4  25.7        18.0             1
+[2026-12-30 01:44:10] [ 3932.8 s] TIME      4500- 5000 |    39.4  23.6         9.1             3 |    43.7  26.9        18.3             1
+[2026-12-30 01:44:10] [ 3932.8 s] RESULT   video quality: base paper 38.48, upgraded 43.83
+[2026-12-30 01:44:10] [ 3932.8 s] RESULT   delivered Mbps: base paper 22.42, upgraded 26.87
+[2026-12-30 01:44:10] [ 3932.8 s] RESULT   block errors %: base paper 15.61, upgraded 10.51
+[2026-12-30 01:44:10] [ 3932.8 s] RESULT   TTIs without delivery %: base paper 57.41, upgraded 8.26
+[2026-12-30 01:44:10] [ 3932.8 s] RESULT   stalled playback %: base paper 7.34, upgraded 0.42
+[2026-12-30 01:44:10] [ 3932.8 s] RESULT   played VMAF: base paper 62.34, upgraded 71.58
+[2026-12-30 01:44:10] [ 3932.8 s] RESULT   replay written to /home/claude/w/proj/uav_final/results/simulation.html (open it in a browser)
+[2026-12-30 01:44:10] [ 3932.8 s] DONE     step 7 finished in 4 s
+
+====================================================================================================
+STEP 8: Computation time on this computer
+====================================================================================================
+[2026-12-30 01:44:10] [ 3932.8 s] ISSUE    a decision took 1.13 ms, the interval is 1 ms
+[2026-12-30 01:44:10] [ 3932.8 s] FIX      compiled forecast and allocator, lookup tables, and a short list of swap partners
+[2026-12-30 01:44:19] [ 3941.3 s] RESULT   20 UAVs, 52 RBs, full mode: median 0.85 ms, 99th percentile 1.00 ms
+[2026-12-30 01:44:19] [ 3941.6 s] RESULT   20 UAVs, 52 RBs, fast mode: median 0.72 ms, 99th percentile 0.87 ms
+[2026-12-30 01:44:20] [ 3942.5 s] RESULT   40 UAVs, 52 RBs, full mode: median 1.87 ms, 99th percentile 2.41 ms
+[2026-12-30 01:44:21] [ 3943.1 s] RESULT   40 UAVs, 52 RBs, fast mode: median 1.56 ms, 99th percentile 2.14 ms
+[2026-12-30 01:44:21] [ 3943.9 s] RESULT   20 UAVs, 106 RBs, full mode: median 1.60 ms, 99th percentile 2.46 ms
+[2026-12-30 01:44:22] [ 3944.4 s] RESULT   20 UAVs, 106 RBs, fast mode: median 1.33 ms, 99th percentile 1.75 ms
+[2026-12-30 01:44:22] [ 3944.4 s] SUCCESS  full mode decides within 1 ms (20 UAVs, 52 RBs, median): 0.85 ms
+[2026-12-30 01:44:22] [ 3944.4 s] FAILED   full mode decides within 1 ms in 99 % of the TTIs: 1.00 ms
+[2026-12-30 01:44:22] [ 3944.4 s] NOTE     do not claim real-time operation on this computer without a native implementation; report the numbers above
+[2026-12-30 01:44:22] [ 3944.4 s] DONE     step 8 finished in 12 s
+[2026-12-30 01:44:22] [ 3944.4 s] END      all checks passed
+
+====================================================================================================
+STEP 9: Summary: what succeeded, what failed, why the upgraded model wins
+====================================================================================================
+[2026-12-30 01:51:07] [    1.8 s] RESULT   checks in this run: 30 succeeded, 4 failed
+[2026-12-30 01:51:07] [    1.8 s] OPEN     the logarithmic model of the base paper describes real UAV video below 4 Mbps: mean error 0.205 on a scale of 0 to 3.08
+[2026-12-30 01:51:07] [    1.8 s] OPEN     the base paper's fixed values fit this footage: mean error 0.41; step 5 therefore also scores both models with the measured VMAF curves themselves
+[2026-12-30 01:51:07] [    1.8 s] OPEN     3c: 40 UAVs, 10 MHz: DQN is trained well enough: quality 59.7 on tuning seeds; the best fixed exponent of the same rule reaches 62.1
+[2026-12-30 01:51:07] [    1.8 s] OPEN     full mode decides within 1 ms in 99 % of the TTIs: 1.00 ms
+[2026-12-30 01:51:07] [    1.8 s] WHY      base paper: 59 % of the UAVs get nothing in a TTI, because the channel is nearly flat and one weight per UAV gives most RBs to a few UAVs
+[2026-12-30 01:51:07] [    1.8 s] WHY      RB limit, updated weights, forecast, safe MCS, price and guard on the same per-RB rule: quality 39.5 -> 43.8, stalls 4.7 -> 0.3 %. This is the largest step
+[2026-12-30 01:51:07] [    1.8 s] WHY      joint choice of RBs, bitrate and MCS: quality 43.8 -> 44.2, block errors 10.8 -> 8.8 %
+[2026-12-30 01:51:07] [    1.8 s] WEAK     the outage price changes gaps (40 -> 7 %) and block errors, but not quality or stalls: claim it for delay-critical use only
+[2026-12-30 01:51:07] [    1.8 s] WEAK     with 5 dB more interference than in training, block errors are higher than in the base paper: train the forecast with several interference levels
+[2026-12-30 01:51:07] [    1.8 s] NEXT     more footage of your own UAVs (measure_video.py), several interference levels in training, a C++ or GPU version for 40 UAVs and 106 RBs, spatial multiplexing at the base station

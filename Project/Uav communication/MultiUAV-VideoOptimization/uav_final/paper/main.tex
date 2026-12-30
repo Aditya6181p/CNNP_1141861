@@ -1,0 +1,212 @@
+\documentclass[journal]{IEEEtran}
+\usepackage{amsmath,amssymb,booktabs,graphicx,cite,algorithm,algorithmic,url,tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\newcommand{\E}{\mathbb{E}}
+\begin{document}
+\title{Delivered-Bitrate-Aware Scheduling with Channel Forecasting for Multi-UAV Video over Low-Altitude Networks}
+\author{[Author names, affiliations and e-mail addresses to be added]}
+\maketitle
+\begin{abstract}
+A recent two-layer scheduler for multi-UAV video uplinks learns one fairness exponent per transmission interval and then gives every resource block (RB) to the UAV with the largest weighted spectral efficiency. On a realistic aerial channel with line of sight, all RBs of a UAV look alike, so this rule hands most of the band to a few UAVs at a time. We propose a scheduler that chooses RBs, video bitrate and modulation and coding scheme (MCS) together by the bitrate that is likely to be delivered. It uses a forecast of every RB with its uncertainty, an outage price, and weights for missions and for UAVs whose video is about to stall. We first reproduce the published curves of the reference scheduler, with a mean error of 0.7 quality points on the curve held out from calibration, and then train it on a 3GPP TR 36.777 uplink with physical Doppler, sounding delay, power control, block errors and retransmissions. Over 40 random placements per load case and five training runs, video quality rises by 11.6\% for 20 UAVs and by 29.5\% for 40 UAVs. Stalled playback falls from 4.5\% to 0.4\% and from 15.5\% to 0.6\%. With rate--quality curves measured on real UAV footage, the VMAF score of the played video rises from 63.6 to 72.7 for 20 UAVs. An ablation shows that a per-RB rule given all our other tools reaches most of the gain, and that the joint allocation adds the rest.
+\end{abstract}
+\begin{IEEEkeywords}
+Low-altitude wireless networks, UAV video, uplink scheduling, channel prediction, link adaptation, video stalls.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\IEEEPARstart{U}{ncrewed} aerial vehicles (UAVs) that stream surveillance video share a narrow uplink. In every transmission time interval (TTI) the base station (BS) decides which UAV gets which resource block (RB), which modulation and coding scheme (MCS) it uses, and hence which video bitrate it can send. Mao \emph{et al.} \cite{mao} split this decision into two layers. A deep Q-network (DQN) picks one fairness exponent per TTI, and closed-form rules give the RBs, the MCS and the bitrate.
+
+That design was studied with current, error-free channel quality indicators (CQIs) that vary strongly from RB to RB. Three things change on a real uplink. The channel knowledge is several TTIs old and noisy, and blocks fail. A UAV at 100~m altitude mostly has line of sight, so its RBs look alike; a rule that compares UAVs RB by RB with one weight per UAV then gives nearly the whole band to one UAV. And the bitrate moves on a discrete ladder with an upper end, so capacity between two steps or above the last one is lost.
+
+We propose a scheduler that decides on the bitrate that will be \emph{delivered}. The contributions are:
+\begin{enumerate}
+\item \textbf{Joint allocation of RBs, bitrate and MCS by the expected delivered bitrate.} It uses the fact that the ladder is coarser than the MCS table: among all MCS levels that carry the same bitrate, it takes the one with the smallest error probability.
+\item \textbf{A per-RB channel forecast with uncertainty.} A small shared network predicts every RB at transmission time. It exploits that other-cell interference is common to all UAVs on an RB, so the freshest soundings of other UAVs improve the forecast of each UAV.
+\item \textbf{An outage price and two weights.} The price rewards serving a UAV that would otherwise receive nothing in a TTI. One weight expresses mission priority, the other protects UAVs whose recent bitrate nears the lowest video rate.
+\end{enumerate}
+We compare with \cite{mao} only after checking that our implementation reproduces its published results.
+
+\section{Related Work}
+\textbf{UAV video.} Uplink allocation for multi-UAV video has been treated with game-theoretic learning \cite{he}, with reinforcement learning for semantic video \cite{chen}, and with utility-driven learning in edge networks \cite{miao}. The two-layer method of \cite{mao} is our starting point.
+
+\textbf{Learned schedulers.} Reinforcement learning has been applied to 5G medium-access scheduling \cite{leasch,kela}, to massive multi-antenna scheduling \cite{smart}, and to joint MCS and RB decisions \cite{ye}. Set-based networks \cite{deepsets} make a scheduler independent of the user count \cite{avranas}. We use the same symmetry in the channel forecast, whose weights are shared by all UAVs and RBs; the allocation itself is model-based.
+
+\textbf{Outdated channel reports.} Recurrent networks have been used against channel quality indicator (CQI) aging on UAV links \cite{bartoli}, and prediction for 5G link adaptation is compared in \cite{diaz}. Those works target the MCS of one link. We predict every RB together with its uncertainty, because the scheduler's choice \emph{between} RBs is what a multi-user system gains from.
+
+\section{System Model and Problem}
+\subsection{Uplink}
+$K$ UAVs send video to one BS over $N$ RBs of bandwidth $B_0$. The system uses time division duplexing. As in \cite{mao}, any set of RBs can be given to a UAV; with CP-OFDM, NR allows non-contiguous RB groups (resource allocation type~0 \cite{ts38214}), which we test separately. One MCS is used per UAV, and the encoder sends the largest ladder rate that fits:
+\begin{equation}
+R^V_{t,k}=\max\{c\in\{0,c_1,\dots,c_S\}:c\le r^{\mathrm{MCS}}_{t,k}\,n_{t,k}B_0\},
+\end{equation}
+where $n_{t,k}$ is the number of RBs. Quality follows \cite{mao}. With $\bar D_{t,k}$ the mean delivered bitrate over the last $T_0=10$ TTIs,
+\begin{equation}
+Q_{t,k}=\max\{\theta\log_{10}(\beta\bar D_{t,k}),0\},\qquad Q_t=\sum_kQ_{t,k}.\label{eq:q}
+\end{equation}
+
+\subsection{Channel}
+Path loss, line-of-sight probability, shadowing and the Rician factor of 15~dB follow the UMa-AV model of 3GPP TR 36.777 \cite{tr36777}. UAVs without line of sight see Rayleigh fading with a delay spread of 400~ns. One speed sets both the motion and the Doppler shift, 140~Hz at 12~m/s and 3.5~GHz. Shadowing and blockage change over tens of meters of flight. The BS has a column of eight elements \cite{tr38901} with $10^\circ$ downtilt and sees the UAVs through its side lobes. Interference from other cells raises the noise by 5~dB on average and is common to all UAVs on an RB.
+
+Each UAV follows open-loop power control \cite{ts38213} with a limit of 23~dBm. A UAV with high path loss reaches the limit with few RBs; beyond that number its power density falls. The BS measures sounding signals from each UAV every 5~TTIs and can use them after 2~TTIs, with estimation error and CQI quantization. A block whose rate exceeds the true capacity fails with a probability that grows with the overload. Failed blocks are repeated after 4~TTIs, up to three times, and occupy RBs again. Outer-loop link adaptation with a 10\% target corrects the MCS of both schedulers.
+
+\subsection{Problem}
+With mission weights $m_k$, the scheduler maximizes the long-run average of $\sum_km_k^{\eta}Q_{t,k}$ under the RB, MCS and ladder constraints, and limits the share of TTIs in which a UAV receives nothing. Blocks can fail, so $R^V$ is not what the viewer gets. This separates the problem from that of \cite{mao}, in which every selected rate arrives.
+
+\subsection{Video Playback}
+Quality over 10~ms does not show whether the viewer sees a smooth video. We therefore pass the delivered bits of both schedulers through the same playback model. Every 0.5~s the encoder picks the highest ladder rate below 85\% of the recent throughput, less what is needed to drain its queue. The player starts 200~ms behind live and freezes when the next piece is missing. We report the share of frozen time and the delay.
+
+\section{Proposed Scheduler}
+\begin{figure}[t]\centering
+\begin{tikzpicture}[font=\footnotesize,>=Latex,node distance=3.2mm,b/.style={draw=black!55,rounded corners=2pt,align=center,minimum height=8mm,text width=66mm,inner sep=2pt},n/.style={b,fill=blue!10,draw=blue!60!black},o/.style={b,fill=black!5}]
+\node[o](in){Soundings of all UAVs (old, noisy, quantized)};
+\node[n,below=of in](a){Forecast of every RB: mean $\mu_{k,n}$, deviation $\sigma_{k,n}$};
+\node[n,below=of a](b){Weights $w_k$ and outage price $\lambda_k$};
+\node[n,below=of b](c){Joint choice of RBs, bitrate and MCS by expected delivered bitrate};
+\node[o,below=of c](d){Transmission, retransmission, link adaptation};
+\foreach \x/\y in{in/a,a/b,b/c,c/d}\draw[->](\x)--(\y);
+\draw[->](d.east)--++(3mm,0)|-(b.east);
+\end{tikzpicture}
+\caption{One TTI of the proposed scheduler. Delivered bitrates and pending retransmissions feed back into the weights.}\label{fig:arch}
+\end{figure}
+
+\subsection{Forecast With Uncertainty}
+For every pair $(k,n)$ a network with two hidden layers of 32 units, shared by all pairs, returns the mean $\mu_{k,n}$, as a correction to the last sounding, and the deviation $\sigma_{k,n}$ of the spectral efficiency at transmission time. Its 34 inputs are the last four soundings of the RB and its two neighbors on each side, their wideband means, spread and age, the power headroom, and five values of the shared interference. To obtain these, the relative deviation of each new sounding from its wideband mean is averaged over all UAVs sounded in the same TTI and over the four RBs of a scheduling block. With 20 UAVs and a period of 5~TTIs, four UAVs are sounded in every TTI, so this estimate is on average two TTIs fresher than a UAV's own sounding.
+
+The training loss is $\E[(r-\mu)^2]+0.1\,\E[\log\sigma+(r-\mu)^2/(2\sigma^2)]$, with the gradient of the second term stopped at $\mu$. Training uses 160 simulated episodes with speeds of 3--30~m/s and different sounding periods, delays and interference variation.
+
+\subsection{Success Probability}
+Let a UAV hold a set $\mathcal A$ of $n$ RBs with forecast capacity $C=\sum_{\mathcal A}\mu_{k,n}$, reduced if the power limit is exceeded. For an MCS of efficiency $e$ let $\hat\sigma^2=(1+a_1(n-1))\sum_{\mathcal A}\sigma^2_{k,n}$ and $g=(ne-C)/\hat\sigma$. The success probability is approximated by
+\begin{align}
+p&=1-\frac{1}{\big(1+e^{a_3(a_2-g)}\big)\big(1+e^{-4.5(o-0.15)}\big)},\label{eq:p1}\\
+o&=(\max(g,0)+a_4)\,\hat\sigma/C.\nonumber
+\end{align}
+The first factor is the chance that the rate exceeds the capacity, the second the error rate at the expected overload $o$. The constants $a_1,\dots,a_4$ are fitted on training channels.
+
+\subsection{Weights and Outage Price}
+The weight is $w_k=m_k^{\eta}\,\theta\,\min\{\max(3c_1/\tilde D_k,1),6\}^{\gamma}$, where $\tilde D_k$ is the mean bitrate over about 200~TTIs. The last factor raises the weight of a UAV whose bitrate nears the lowest ladder rates. The price $\lambda_k$ is the reward for a delivered block, whatever its size. It is lowered when a retransmission is already due.
+
+\subsection{Joint Allocation}
+Let $P_k$ be the sum of delivered rates in the window, including the expected rate of blocks that wait for a retransmission. For bitrate $c$ the utility is
+\begin{equation}
+U_k=\big(p+h(1-p)\big)\,w_k\log_{10}\!\Big(1+\frac{c}{P_k}\Big)+p\,\lambda_k,\label{eq:u}
+\end{equation}
+where $h$ is the value left in a failed block. For a set of RBs, several MCS levels lead to the same $c$. The smallest of them has the largest $p$ and is the only one considered. Bitrates are tried from the highest feasible one down until $U_k$ stops rising.
+
+Algorithm~\ref{alg} raises $\sum_kU_k$ greedily by utility per RB and then tries to move each RB to another UAV or to swap it. Only the four most promising swaps of an RB, ranked by first-order gain, are evaluated exactly.
+
+\begin{algorithm}[t]
+\caption{Proposed scheduler, one TTI}\label{alg}
+\begin{algorithmic}[1]
+\STATE Forecast $\mu_{k,n},\sigma_{k,n}$ for all UAVs and RBs
+\STATE Compute $w_k$, $\lambda_k$ and $P_k$; set $\mathcal A_k=\emptyset$
+\REPEAT
+\STATE For each $k$ find the bundle of its best free RBs with the largest gain of $U_k$ per RB, up to the limit $q$
+\STATE Give the best bundle over all $k$ to its UAV
+\UNTIL{no bundle has a positive gain or no RB is free}
+\STATE For each RB apply the best improving move or swap
+\STATE Transmit with the bitrate and MCS that maximize $U_k(\mathcal A_k)$
+\end{algorithmic}
+\end{algorithm}
+
+\textbf{Complexity.} The forecast costs $O(KN)$ network evaluations, the greedy phase $O(KNq)$ evaluations of \eqref{eq:u}, and the improvement pass $O(N(K+N))$ simple operations and $O(KN)$ evaluations, with $q=\max(4,\lceil1.5N/K\rceil)$.
+
+\section{Reproduction of the Reference Scheduler}\label{sec:rep}
+\begin{figure*}[t]\centering\includegraphics[width=.92\textwidth]{figures/fig1_reproduction.pdf}
+\caption{Published curves of \cite{mao} (lines) and our reproduction (dots). Only the three non-learning schedulers were used for calibration.}\label{fig:rep}\end{figure*}
+The CQI step probabilities, the CQI ceiling per distance and the floor of the average bitrate are not given in \cite{mao}. We fitted them to the published curves of proportional fair (PF), best-CQI and round robin (RR), read from the figures with an error of about $\pm0.3$. The DQN was then trained as described in \cite{mao}: two layers of 256 units, learning rate $10^{-3}$, discount 0.95, and 2000 episodes of 2000~TTIs. Its published curves were not used before this point. The mean difference over bandwidths and UAV numbers is 0.7 quality points, the largest 0.9 (Fig.~\ref{fig:rep}). The gain of the DQN over PF is 12.5\%, against 12.0\% published. We conclude that our implementation represents the method.
+
+\section{Evaluation}
+\subsection{Setup}
+\begin{table}[t]\caption{Simulation settings}\label{tab:set}\centering\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}ll@{}}\toprule
+RB bandwidth, TTI, carrier & 180 kHz, 1 ms, 3.5 GHz\\
+UAV distance, altitude, speed & 200--1700 m, $100\pm15$ m, 12 m/s\\
+Power limit; control $P_0$, $\alpha$ & 23 dBm; $-80$ dBm per RB, 0.8\\
+Noise figure; interference & 5 dB; $5\pm2$ dB over noise\\
+Sounding period, delay & 5, 2 TTIs\\
+Ladder; $T_0$ & 0.33--9.9 Mbps, step 0.33; 10 TTIs\\
+$\theta$, $\beta$ & 0.976, 143.2 \cite{mao}\\
+Mission weights; $\eta$, $\gamma$ & 0.7, 1, 2 (drawn at random); 0.5, 0.39\\
+Price $\lambda$, late value $h$ & 0.0445, 0.43\\\bottomrule
+\end{tabular}\end{table}
+Table~\ref{tab:set} lists the settings. There are four load cases with 40 random placements of 5~s each. Both schedulers see the same channels, link model and random numbers. Each has five training runs, and results are averaged over them. The DQN is trained on the realistic channel for each load case, with 2000 episodes for 20 and 40 UAVs at 10~MHz and 1000 for the other two. The floor of its average bitrate is the best of eight values. The proposed scheduler uses one forecast network and one set of parameters for all cases. Seeds for calibration, training, tuning and test do not overlap. Confidence intervals (CIs) are at 95\% over placements.
+
+\textbf{Real video.} We cut eight 720p views from two 4K drone clips, one of them from the Songdo traffic study \cite{songdo}, and encoded them with H.264 in low-latency mode at eight bitrates. The logarithm in \eqref{eq:q} with the constants of \cite{mao} deviates from the measured VMAF curves by 0.41 on a scale of 0 to 3.08. We therefore also score the played video with the measured curves. Each UAV is assigned one view at random, and frozen time counts as zero.
+
+\begin{table*}[t]\caption{Reference scheduler \cite{mao} (Ref.) and proposed scheduler (Prop.), means over 40 placements and five training runs}\label{tab:main}\centering
+\begin{tabular}{@{}lrrrrrrrr@{}}\toprule
+ & \multicolumn{2}{c}{20 UAVs, 10 MHz} & \multicolumn{2}{c}{30 UAVs, 10 MHz} & \multicolumn{2}{c}{40 UAVs, 10 MHz} & \multicolumn{2}{c}{20 UAVs, 5 MHz}\\
+ & Ref. & Prop. & Ref. & Prop. & Ref. & Prop. & Ref. & Prop.\\\midrule
+\input{tab_main.tex}
+\\\bottomrule\end{tabular}\end{table*}
+
+\begin{figure*}[t]\centering\includegraphics[width=.95\textwidth]{figures/fig3_load.pdf}
+\caption{Comparison in four load cases with 95\% CIs over 40 placements. Orange: reference scheduler \cite{mao}. Blue: proposed.}\label{fig:load}\end{figure*}
+
+\subsection{Main Results}
+Table~\ref{tab:main} and Fig.~\ref{fig:load} show the comparison. With 20 UAVs quality rises by 4.60 (CI $\pm0.28$), or 11.6\%. The gain grows with the load, to 20.3\% for 30 and 29.5\% for 40 UAVs, and is 17.4\% at 5~MHz. Quality is higher in every one of the 160 placements. Stalled playback falls from 4.5\% to 0.4\% with 20 UAVs and from 15.5\% to 0.6\% with 40.
+
+The reason is visible in the last rows. In each TTI the reference rule leaves 58\% to 80\% of the UAVs without data, because one weight per UAV and nearly flat channels let few UAVs win most RBs. Their bitrate then runs into the upper end of the ladder or the power limit. The proposed scheduler serves over 90\% of the UAVs in each TTI and delivers 12\% to 27\% more bits.
+
+VMAF rises by 9.0 with 20 UAVs and by 12.0 with 30. The gain is smaller where the band is too narrow for good video at all: 4.9 with 40 UAVs, and 1.0 ($\pm0.8$) at 5~MHz, where VMAF is below 40 for both.
+
+\textbf{Is the DQN trained well enough?} For 40 UAVs the DQN stays 4\% below the best fixed exponent of its own rule. We therefore also ran that exponent, chosen on tuning seeds. It reaches a quality of 39.9, 51.6, 60.7 and 32.8 in the four cases. The proposed scheduler is 11\% to 26\% better than this limit as well.
+
+\subsection{Ablation and Fairness}
+\begin{table}[t]\caption{Ablation, 20 UAVs, 10 MHz, 20 placements, three training runs. The numbers name the contribution}\label{tab:abl}\centering\setlength{\tabcolsep}{2.6pt}\scriptsize
+\begin{tabular}{@{}lrrrrrr@{}}\toprule
+ & Quality & Weighted & VMAF & Stall & BLER & No data\\
+ & & & & (\%) & (\%) & (\%)\\\midrule
+\input{tab_abl.tex}
+\\\bottomrule\end{tabular}\end{table}
+Table~\ref{tab:abl} removes one element at a time.
+
+\textbf{Joint allocation.} In this row the RBs are assigned by the per-RB rule of \cite{mao}, but with our forecast, price, weights, RB limit and MCS choice, and with weights that are updated after every RB. Its exponent, price bonus, RB limit and stall weight were tuned over 64 settings. This strengthened rule reaches 43.76, so most of the gain over \cite{mao} comes from these tools. The joint allocation adds 0.49 in quality and 2.3~Mbps, and lowers the block error rate (BLER) by 2.0 points. The strengthened rule has slightly fewer stalls (0.31\% against 0.42\%).
+
+\textbf{MCS choice.} Without it the BLER triples to 25.9\%, and quality falls by 0.69.
+
+\textbf{Forecast.} It lowers the BLER from 22.3\% to 8.8\% and raises quality by 0.33. The forecast error falls by 26\% against the last sounding (Fig.~\ref{fig:train}(b)), and predicted and actual error rates agree within 0.03 up to a rate of 0.5 (Fig.~\ref{fig:train}(c)). Stalls are higher with the forecast (0.42\% against 0.14\%), since the allocator recognizes weak links and spends less on them.
+
+\textbf{Price and weights.} The price lowers the share of UAV-TTIs without data from 40\% to 7\% and the BLER from 20\% to 9\%. It changes neither quality nor stalls, because a video buffer hides gaps of a few milliseconds. It matters for applications with a tight delay budget. The stall weight lowers stalls from 0.63\% to 0.42\%. The mission weights raise weighted quality by 0.53 and cost 0.14 in plain quality.
+
+\textbf{Learned priorities.} On an earlier channel model we also trained per-UAV fairness exponents with evolution strategies. At equal outage they gave no higher quality than fixed values, so we do not use them.
+
+\begin{figure*}[t]\centering\includegraphics[width=.92\textwidth]{figures/fig2_training.pdf}
+\caption{Training. (a) DQN of \cite{mao} on the realistic channel. (b) Forecast error on validation data; epoch 0 is the last sounding. (c) Predicted and actual BLER.}\label{fig:train}\end{figure*}
+
+\subsection{Changed Conditions}
+\begin{figure*}[t]\centering\includegraphics[width=.92\textwidth]{figures/fig5_conditions.pdf}
+\caption{Changed conditions without retraining, 20 placements each.}\label{fig:cond}\end{figure*}
+Fig.~\ref{fig:cond} changes one condition at a time, for 20 UAVs and 10~MHz and without retraining either scheduler. The gain holds in all seven cases. With RB groups of four, as in NR type-0 allocation, quality is 43.8 against 37.0. On the error-free channel of \cite{mao}, its home ground, the gain shrinks to 4.3\% (41.8 against 40.1) and there are no stalls. With 5~dB more interference the proposed scheduler has the higher BLER (21.2\% against 14.9\%), since the forecast was not trained for that level, but quality and stalls remain better.
+
+\subsection{Computation Time}
+On one server core at 2.1~GHz a decision for 20 UAVs and 52 RBs takes 0.85~ms (median) and 1.00~ms (99th percentile). It takes 1.87~ms for 40 UAVs and 1.60~ms for 106 RBs. Our Python implementation with compiled kernels thus just meets a 1~ms TTI in the smallest case only. We do not claim real-time operation for larger ones; that needs a native or parallel implementation.
+
+\section{Limitations}
+All results are simulated in a single cell; other cells appear only as interference. The BS uses one antenna column and no spatial multiplexing. The error model is a logistic function of the overload and not a link-level simulation, and both schedulers assume a full buffer. The real video consists of two clips from traffic scenes; other content will shift the VMAF values. The interference is assumed constant within blocks of four RBs and to change over about 10~TTIs, which the forecast exploits. The reproduction in Section~\ref{sec:rep} relies on values read from figures and on fitted channel parameters.
+
+\section{Conclusion}
+On an aerial uplink with line of sight, a scheduler that ranks RBs one at a time concentrates the band on few UAVs. Choosing RBs, bitrate and MCS together by the bitrate that will arrive, with a forecast that knows its own uncertainty, raises video quality by 12\% to 30\% over the reference scheduler and nearly removes stalls. The gain is largest under heavy load and smallest on the error-free channel for which the reference was designed. Next steps are tests with measured channels, more real footage, and a native implementation.
+
+\begin{thebibliography}{99}
+\bibitem{mao} Z. Mao, W. Wu, and X. Shen, ``Learning-based radio resource management and bitrate adaptation for multi-UAV video surveillance over low-altitude wireless networks,'' \emph{IEEE J. Sel. Topics Signal Process.}, 2026, doi: 10.1109/JSTSP.2026.3706049.
+\bibitem{he} C. He, Z. Xie, and C. Tian, ``A QoE-oriented uplink allocation for multi-UAV video streaming,'' \emph{Sensors}, vol. 19, no. 15, art. 3394, 2019.
+\bibitem{chen} X. Chen, C. Huang, D. Feng, L. Luo, Y. Sun, and X.-G. Xia, ``QoE optimization for semantic self-correcting video transmission in multi-UAV networks,'' arXiv:2507.06717, 2025.
+\bibitem{miao} J. Miao, S. Bai, S. Mumtaz, Q. Zhang, and J. Mu, ``Utility-oriented optimization for video streaming in UAV-aided MEC network: A DRL approach,'' \emph{IEEE Trans. Green Commun. Netw.}, vol. 8, no. 2, pp. 878--889, 2024.
+\bibitem{leasch} F. Al-Tam, N. Correia, and J. Rodriguez, ``Learn to schedule (LEASCH): A deep reinforcement learning approach for radio resource scheduling in the 5G MAC layer,'' arXiv:2003.11003, 2020.
+\bibitem{kela} P. Kela, B. Liu, and A. Valcarce, ``From simulation to practice: Generalizable deep reinforcement learning for cellular schedulers,'' arXiv:2411.08529, 2025.
+\bibitem{smart} Q. An, S. Segarra, C. Dick, A. Sabharwal, and R. Doost-Mohammady, ``A deep reinforcement learning-based resource scheduler for massive MIMO networks,'' \emph{IEEE Trans. Mach. Learn. Commun. Netw.}, 2023, doi: 10.1109/TMLCN.2023.3313988.
+\bibitem{ye} X. Ye and L. Fu, ``Joint MCS adaptation and RB allocation in cellular networks based on deep reinforcement learning with stable matching,'' \emph{IEEE Trans. Mobile Comput.}, vol. 23, no. 1, pp. 549--565, 2024.
+\bibitem{deepsets} M. Zaheer \emph{et al.}, ``Deep sets,'' in \emph{Proc. NeurIPS}, 2017.
+\bibitem{avranas} A. Avranas, P. Ciblat, and M. Kountouris, ``Deep reinforcement learning for resource constrained multiclass scheduling in wireless networks,'' arXiv:2011.13634.
+\bibitem{bartoli} G. Bartoli and D. Marabissi, ``CQI prediction through recurrent neural network for UAV control information exchange under URLLC regime,'' \emph{IEEE Trans. Veh. Technol.}, vol. 71, no. 5, pp. 5101--5110, 2022.
+\bibitem{diaz} F. D\'iaz-Ruiz, F. J. Mart\'in-Vega, J. A. Cort\'es, G. G\'omez, and M. C. Aguayo, ``CSI prediction frameworks for enhanced 5G link adaptation: Performance--complexity trade-offs,'' arXiv:2511.20160, 2025.
+\bibitem{wang} K. Wang and A. Liu, ``Joint user priority and power scheduling for QoS-aware WMMSE precoding: A constrained-actor attentive-critic approach,'' arXiv:2506.16074, 2025.
+\bibitem{bura} A. Bura \emph{et al.}, ``Structured reinforcement learning for media streaming at the wireless edge,'' arXiv:2404.07315, 2024.
+\bibitem{tr36777} 3GPP, ``Study on enhanced LTE support for aerial vehicles,'' TR 36.777.
+\bibitem{ts38214} 3GPP, ``NR; Physical layer procedures for data,'' TS 38.214.
+\bibitem{tr38901} 3GPP, ``Study on channel model for frequencies from 0.5 to 100 GHz,'' TR 38.901.
+\bibitem{ts38213} 3GPP, ``NR; Physical layer procedures for control,'' TS 38.213.
+\bibitem{songdo} R. Fonod, H. Cho, H. Yeo, and N. Geroliminis, ``Advanced computer vision for extracting georeferenced vehicle trajectories from drone imagery,'' arXiv:2411.02136, 2024.
+\end{thebibliography}
+\end{document}

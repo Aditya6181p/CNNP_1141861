@@ -1,0 +1,11 @@
+metric,Base paper,Upgraded,difference,better in,p
+"Video quality (sum, Eq. 18)",58.99,76.39,+17.40 (+-0.61),100 %,2e-39
+Mission-weighted quality,58.92,77.44,+18.53 (+-0.79),100 %,4e-36
+Quality of the worst UAV,0.12,1.52,+1.41 (+-0.08),100 %,1e-31
+VMAF of the played video,34.3,39.3,+4.9 (+-0.5),100 %,6e-21
+Stalled playback (%),15.5,0.64,-14.86 (+-1.22),100 %,2e-25
+Mean video delay (ms),620.0,218.0,-401 (+-33),100 %,2e-25
+Delivered bitrate (Mbps),21.5,26.6,+5.1 (+-0.3),100 %,8e-34
+Block errors (%),15.4,9.3,-6.1 (+-0.3),100 %,3e-33
+TTIs without delivery (%),79.2,8.9,-70.3 (+-0.7),100 %,3e-60
+Jain fairness,0.894,0.996,+0.103 (+-0.009),100 %,5e-24

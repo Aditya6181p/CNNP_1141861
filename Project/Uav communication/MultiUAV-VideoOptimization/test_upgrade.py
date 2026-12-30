@@ -50,3 +50,29 @@ def test_very_narrow_band_after_harq():
     ep = LAWNChannelSimulator(CFG).generate(K=12, N=36, T=40, seed=5)
     out = _controller().decide(ep, 20, np.zeros((40, 12)), 34, np.zeros(12), ep.theta_k, 0.33, 30)
     assert out[2].shape == (2,)
+
+
+def test_rb_limit_holds_after_repair():
+    cfg = SimConfig(eval_steps=80, num_uavs=20, total_rbs=52)
+    ep = LAWNChannelSimulator(cfg).generate(K=20, N=52, T=80, seed=6)
+    r = evaluate_scheduler(ep, "Upgraded (C1-C5)", cfg, controller=UpgradedController(cfg, NET, POLICY))
+    assert r["x_hist"].sum(axis=2).max() <= 4
+
+
+def test_harq_credit_lowers_the_price_only_for_uavs_with_a_due_block():
+    from uav_opt.link import HARQTracker
+    harq = HARQTracker(4)
+    harq.queues[2].append((10, 1, 0.66, 0.9, 6, 2))
+    miss, rate = UpgradedController.due_now(harq, 10, 4)
+    np.testing.assert_allclose(miss, [1, 1, 0.55 * 0.5, 1])
+    assert rate[2] > 0 and rate[[0, 1, 3]].sum() == 0
+
+
+def test_channel_variants():
+    from uav_opt.upgrade.channels import VariantChannel
+    c5 = LAWNChannelSimulator(CFG).generate(K=12, N=36, T=50, seed=7)
+    np.testing.assert_array_equal(VariantChannel(CFG).generate(K=12, N=36, T=50, seed=7).cqi_true, c5.cqi_true)
+    for kw in ({"fading": "jakes"}, {"pathloss": "umaav"}):
+        ep = VariantChannel(CFG, **kw).generate(K=12, N=36, T=50, seed=7)
+        assert ep.cqi_true.shape == c5.cqi_true.shape and ep.cqi_true.min() >= 1 and ep.cqi_true.max() <= 15
+        assert not np.array_equal(ep.cqi_true, c5.cqi_true)

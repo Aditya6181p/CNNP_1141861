@@ -1,0 +1,65 @@
+clip,view,target_mbps,measured_mbps,vmaf
+Songdo traffic,whole scene,0.33,0.333,24.05
+Songdo traffic,whole scene,0.66,0.673,49.36
+Songdo traffic,whole scene,0.99,1.009,62.87
+Songdo traffic,whole scene,1.65,1.694,77.31
+Songdo traffic,whole scene,2.64,2.724,86.56
+Songdo traffic,whole scene,3.96,4.1,91.87
+Songdo traffic,whole scene,5.94,6.168,94.94
+Songdo traffic,whole scene,9.9,10.33,97.02
+Songdo traffic,top left,0.33,0.312,44.59
+Songdo traffic,top left,0.66,0.65,65.49
+Songdo traffic,top left,0.99,0.984,77.35
+Songdo traffic,top left,1.65,1.658,86.31
+Songdo traffic,top left,2.64,2.636,91.38
+Songdo traffic,top left,3.96,4.002,93.81
+Songdo traffic,top left,5.94,6.102,95.31
+Songdo traffic,top left,9.9,10.344,96.37
+Songdo traffic,centre,0.33,0.327,36.73
+Songdo traffic,centre,0.66,0.659,64.77
+Songdo traffic,centre,0.99,0.973,77.19
+Songdo traffic,centre,1.65,1.631,87.62
+Songdo traffic,centre,2.64,2.635,93.17
+Songdo traffic,centre,3.96,3.993,96.01
+Songdo traffic,centre,5.94,6.061,97.61
+Songdo traffic,centre,9.9,10.275,98.55
+Songdo traffic,bottom right,0.33,0.319,39.97
+Songdo traffic,bottom right,0.66,0.622,70.27
+Songdo traffic,bottom right,0.99,0.943,82.0
+Songdo traffic,bottom right,1.65,1.621,91.13
+Songdo traffic,bottom right,2.64,2.671,95.63
+Songdo traffic,bottom right,3.96,4.07,97.89
+Songdo traffic,bottom right,5.94,6.19,99.3
+Songdo traffic,bottom right,9.9,10.459,100.0
+street crossing,whole scene,0.33,0.352,21.18
+street crossing,whole scene,0.66,0.658,52.81
+street crossing,whole scene,0.99,0.991,69.5
+street crossing,whole scene,1.65,1.697,84.18
+street crossing,whole scene,2.64,2.743,92.6
+street crossing,whole scene,3.96,4.145,97.77
+street crossing,whole scene,5.94,6.239,100.0
+street crossing,whole scene,9.9,10.419,100.0
+street crossing,top left,0.33,0.345,27.31
+street crossing,top left,0.66,0.655,71.43
+street crossing,top left,0.99,1.001,85.09
+street crossing,top left,1.65,1.71,94.91
+street crossing,top left,2.64,2.749,100.0
+street crossing,top left,3.96,4.153,100.0
+street crossing,top left,5.94,6.229,100.0
+street crossing,top left,9.9,10.298,100.0
+street crossing,centre,0.33,0.329,34.19
+street crossing,centre,0.66,0.667,65.69
+street crossing,centre,0.99,1.017,78.2
+street crossing,centre,1.65,1.715,88.5
+street crossing,centre,2.64,2.78,95.62
+street crossing,centre,3.96,4.185,99.85
+street crossing,centre,5.94,6.291,100.0
+street crossing,centre,9.9,10.49,100.0
+street crossing,bottom right,0.33,0.353,27.01
+street crossing,bottom right,0.66,0.672,68.53
+street crossing,bottom right,0.99,1.021,80.71
+street crossing,bottom right,1.65,1.73,89.94
+street crossing,bottom right,2.64,2.78,96.24
+street crossing,bottom right,3.96,4.173,100.0
+street crossing,bottom right,5.94,6.271,100.0
+street crossing,bottom right,9.9,10.471,100.0

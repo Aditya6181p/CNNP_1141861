@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-OUT = Path(__file__).resolve().parent / "results" / "upgrade_final"
+OUT = Path(__file__).resolve().parent / "results" / "upgrade_v2"
 FIG = OUT / "figures"
 NEW, DQN, PFC, OLD, PF = "Upgraded (C1-C5)", "Base Paper (DQN)", "PF + C3 Repair", "Previous (Attention-PPO)", "Proportional Fair (PF)"
 COL = {NEW: "#257de0", DQN: "#f47230", PFC: "#00b894", OLD: "#f2a600", PF: "#8c8c8c"}
@@ -48,9 +48,9 @@ def curve(ax, df, methods, metric):
 
 def fig_main(df):
     d = df[df.exp == "main"]
-    order = ["Best-CQI", PF, DQN, "Round Robin (RR)", "RR + C3 Repair", "DQN + C3 Repair", PFC, OLD, NEW]
-    names = ["Best-CQI", "PF", "Base-paper DQN", "Round robin", "RR + C3", "DQN + C3", "PF + C3", "Previous C1-C5 (PPO)", "Upgraded (this work)"]
-    fig, ax = plt.subplots(1, 3, figsize=(7.16, 2.55), sharey=True)
+    order = ["Best-CQI", PF, DQN, "Round Robin (RR)", "DQN + limit", "PF + limit", "RR + C3 Repair", "DQN + C3 Repair", PFC, OLD, NEW]
+    names = ["Best-CQI", "PF", "Base-paper DQN", "Round robin", "DQN + 4-RB limit", "PF + 4-RB limit", "RR + C3", "DQN + C3", "PF + C3", "Previous C1-C5 (PPO)", "Upgraded (this work)"]
+    fig, ax = plt.subplots(1, 3, figsize=(7.16, 2.9), sharey=True)
     for a, (k, t, f) in zip(ax, (("outage", "(a) Outage, % (lower is better)", "{:.1f}"), ("quality", "(b) Fleet video quality (higher)", "{:.2f}"), ("weighted_qoe", "(c) Mission-weighted QoE (higher)", "{:.2f}"))):
         mu, h = ci(d, ["method"], k)
         v, e = mu[order].to_numpy(), h[order].to_numpy()
@@ -72,8 +72,8 @@ def fig_main(df):
 def fig_ablation(sig):
     d = sig[sig.exp == "ablation"].copy()
     d["v"] = d.B.str.partition("|")[2]
-    rows = [("no_c1", "Without C1 (argmax seed)"), ("no_policy", "C1 with fixed priorities"), ("scalar", "C1 with one shared output"), ("no_c2", "Without C2"), ("no_c4", "Without C4"), ("no_c3", "Without C3 repair"), ("no_olla", "Without OLLA (C5)")]
-    fig, ax = plt.subplots(1, 3, figsize=(7.16, 2.25), sharey=True)
+    rows = [("no_c1", "Without C1 (argmax seed)"), ("no_policy", "C1 with fixed priorities"), ("averaged", "C1 outputs averaged over UAVs"), ("scalar", "C1 retrained with shared output"), ("no_c2", "Without C2"), ("no_c4", "Without C4"), ("no_c3", "Without C3 repair"), ("no_olla", "Without OLLA (C5)")]
+    fig, ax = plt.subplots(1, 3, figsize=(7.16, 2.45), sharey=True)
     for a, (k, t, good) in zip(ax, (("quality", "(a) Change in fleet quality", 1), ("weighted_qoe", "(b) Change in weighted QoE", 1), ("outage", "(c) Change in outage (points)", -1))):
         s = d[d.metric == k].set_index("v")
         a.axvline(0, color="#777777", lw=0.9)
@@ -128,70 +128,130 @@ def fig_c1(df):
 
 
 def fig_c2(df, pr):
-    fig, ax = plt.subplots(1, 4, figsize=(7.16, 2.15))
-    sty = {"Last report": ("#8c8c8c", "v"), "Previous GRU (wideband shift)": (COL[OLD], "D"), "Upgraded per-RB network": (COL[NEW], "o")}
-    for m, (c, k) in sty.items():
-        g = pr[pr.method == m].groupby("delay").rmse.mean()
-        ax[0].plot(g.index, g, color=c, marker=k, ms=4.5, mec="white", mew=0.7, label={"Last report": "Last report", "Previous GRU (wideband shift)": "Previous GRU", "Upgraded per-RB network": "Per-RB network"}[m])
-    ax[0].legend(loc="lower right", fontsize=6.2, handlelength=1.4)
-    ax[0].set_title("(a) SE error (RMSE)")
-    ax[0].set_ylim(0)
-    lv = [50, 60, 70, 80, 90, 95]
-    u = pr[pr.method == "Upgraded per-RB network"]
-    ax[1].plot([45, 100], [45, 100], color="#777777", lw=0.9, ls=(0, (4, 3)))
-    ax[1].plot(lv, [100 * u[f"cov{l}"].mean() for l in lv], color=COL[NEW], marker="o", ms=4.5, mec="white", mew=0.7)
-    ax[1].annotate("ideal", (62, 62), xytext=(6, -8), textcoords="offset points", fontsize=6.6, color=MUTED)
-    ax[1].set_xlabel("Nominal interval, %")
-    ax[1].set_title("(b) Coverage, %")
+    fig, ax = plt.subplots(1, 4, figsize=(7.16, 2.2))
+    sty = {"Last report": ("#8c8c8c", "v", "Last report"), "Previous GRU (wideband shift)": (COL[OLD], "D", "Previous GRU"), "Upgraded per-RB network": (COL[NEW], "o", "Per-RB network")}
+    for a, ch, t in ((ax[0], "ar1", "(a) SE error, C5 channel"), (ax[1], "jakes", "(b) SE error, fast fading")):
+        for m, (c, k, lb) in sty.items():
+            g = pr[(pr.method == m) & (pr.channel == ch)].groupby("delay").rmse.mean()
+            a.plot(g.index, g, color=c, marker=k, ms=4.5, mec="white", mew=0.7, label=lb)
+        a.set_title(t, fontsize=7.2)
+        a.set_ylim(0, 2.0)
+    ax[0].legend(loc="upper left", fontsize=6.2, handlelength=1.4)
     d = df[df.exp == "delay"]
-    for a, k, t in ((ax[2], "outage", "(c) Outage, %"), (ax[3], "bler", "(d) BLER, %")):
-        for m, c, mk, ls, lb in ((NEW, COL[NEW], "o", "-", "with C2"), (f"{NEW}|no_c2", "#6a4ce2", "s", (0, (4, 2)), "without C2")):
-            mu, h = ci(d[d.method == m], ["x"], k)
-            a.fill_between(mu.index, mu - h, mu + h, color=c, alpha=0.13, lw=0)
-            a.plot(mu.index, mu, color=c, marker=mk, ls=ls, ms=4.5, mec="white", mew=0.7, label=lb)
-        a.set_title(t)
-        a.set_ylim(0)
-        a.legend(loc="lower right", fontsize=6.4, handlelength=1.8)
-    for i in (0, 2, 3):
+    for m, c, mk, ls, lb in ((NEW, COL[NEW], "o", "-", "with C2"), (f"{NEW}|no_c2", "#6a4ce2", "s", (0, (4, 2)), "without C2")):
+        mu, h = ci(d[d.method == m], ["x"], "outage")
+        ax[2].fill_between(mu.index, mu - h, mu + h, color=c, alpha=0.13, lw=0)
+        ax[2].plot(mu.index, mu, color=c, marker=mk, ls=ls, ms=4.5, mec="white", mew=0.7, label=lb)
+    ax[2].set_title("(c) Outage, C5 channel, %", fontsize=7.2)
+    ax[2].set_ylim(0)
+    ax[2].legend(loc="lower right", fontsize=6.4, handlelength=1.8)
+    f = df[df.exp == "fast_fading"]
+    names = ((PFC, "PF + C3"), (OLD, "Prev."), (f"{NEW}|no_policy_no_c2", "no C2"), (f"{NEW}|no_policy", "C2"))
+    mu, h = ci(f, ["method"], "outage")
+    for i, (m, _) in enumerate(names):
+        ax[3].bar(i, mu[m], 0.66, color=COL.get(m, COL[NEW] if m.endswith("policy") else "#6a4ce2"))
+        ax[3].errorbar(i, mu[m], h[m], color="#444444", lw=0.8, capsize=2)
+        ax[3].set_ylim(0, 46)
+        ax[3].text(i, mu[m] + h[m] + 0.8, f"{mu[m]:.1f}", ha="center", fontsize=6.6)
+    ax[3].set_xticks(range(4), [n for _, n in names], fontsize=6.2)
+    ax[3].grid(axis="x", visible=False)
+    ax[3].set_title("(d) Outage, fast fading, %", fontsize=7.2)
+    for i in (0, 1, 2):
         ax[i].set_xlabel("CQI delay, TTIs")
         ax[i].set_xticks([0, 1, 2, 4, 6])
-    fig.tight_layout(w_pad=0.8)
+    fig.tight_layout(w_pad=0.7)
     save(fig, "fig_c2")
 
 
 def fig_c4(df):
-    fig, ax = plt.subplots(1, 2, figsize=(7.16, 2.55))
+    fig, ax = plt.subplots(1, 3, figsize=(7.16, 2.4))
     p = df[df.exp == "price"].copy()
     p["x"] = p.method.str.split("=").str[1].astype(float)
     q, o = p.groupby("x").quality.mean(), p.groupby("x").outage.mean()
     a = ax[0]
     a.plot(o, q, color=COL[NEW], marker="o", ms=5, mec="white", mew=0.8, zorder=3)
-    off = {0.03: (-3, 7), 0.05: (-13, 4), 0.1: (-11, -3), 0.02: (3, 7)}
-    for x in q.index:
+    off = {0.03: (-2, 7), 0.1: (-2, -11)}
+    for x in (0.0, 0.005, 0.01, 0.03, 0.1):
         a.annotate(f"{x:g}", (o[x], q[x]), xytext=off.get(x, (0, 7)), textcoords="offset points", ha="center", fontsize=6.4, color=MUTED)
     m = df[(df.exp == "main") & df.seed.isin(p.seed.unique())].groupby("method")[["outage", "quality", "weighted_qoe"]].mean()
-    for k in (PFC, OLD, "RR + C3 Repair", "DQN + C3 Repair"):
+    for k in (PFC, OLD, "RR + C3 Repair"):
         a.plot(m.outage[k], m.quality[k], color=COL.get(k, "#8c8c8c"), marker=MRK.get(k, "P"), ms=6, mec="white", mew=0.8, ls="none", zorder=4)
-        a.annotate(LAB.get(k, k.replace(" Repair", "")), (m.outage[k], m.quality[k]), xytext=(6, -3), textcoords="offset points", fontsize=6.6)
-    a.annotate("numbers on the curve: price", (o.iloc[2], q.iloc[2]), xytext=(-20, -17), textcoords="offset points", fontsize=6.4, color=MUTED)
+        a.annotate({OLD: "Previous"}.get(k, LAB.get(k, k.replace(" Repair", ""))), (m.outage[k], m.quality[k]), xytext=(6, -3), textcoords="offset points", fontsize=6.6)
+    a.annotate("numbers: price", (o.iloc[2], q.iloc[2]), xytext=(-6, -13), textcoords="offset points", fontsize=6.4, color=MUTED)
     a.set_xlabel("Outage, %")
-    a.set_title("(a) Outage price: fleet quality vs. outage")
+    a.set_title("(a) Quality vs. outage by price")
     a.margins(x=0.13, y=0.15)
     s = df[df.exp == "mission"].copy()
     s["x"] = s.method.str.split("=").str[1].astype(float)
     a = ax[1]
     g = s.groupby("x")[["q_high", "q_med", "q_low"]].mean()
     g = 100 * (g / g.loc[0.0] - 1)
-    for k, c, mk, lb in (("q_high", "#257de0", "o", "High (weight 2)"), ("q_med", "#f47230", "s", "Medium (weight 1)"), ("q_low", "#00b894", "^", "Low (weight 0.7)")):
+    for k, c, mk, lb in (("q_high", "#257de0", "o", "High"), ("q_med", "#f47230", "s", "Medium"), ("q_low", "#00b894", "^", "Low")):
         a.plot(g.index, g[k], color=c, marker=mk, ms=4.8, mec="white", mew=0.8)
         a.annotate(lb, (g.index[-1], g[k].iloc[-1]), xytext=(6, -2), textcoords="offset points", fontsize=6.6)
     a.axhline(0, color="#777777", lw=0.8)
     a.set_xlim(-0.04, 1.42)
     a.set_xticks([0, 0.25, 0.5, 0.75, 1.0])
     a.set_xlabel("Mission exponent $\\eta$")
-    a.set_title("(b) Class quality change vs. $\\eta$ = 0, %")
-    fig.tight_layout(w_pad=1.5)
+    a.set_title("(b) Class quality vs. $\\eta$=0, %")
+    a = ax[2]
+    g = df[df.exp == "content"].pivot_table(index=["x", "seed"], columns="method", values="quality")
+    g = (g[f"{NEW}|aware"] - g[f"{NEW}|blind"]).reset_index(name="d")
+    mu = g.groupby("x").d.mean()
+    h = stats.t.ppf(0.975, g.seed.nunique() - 1) * g.groupby("x").d.std() / np.sqrt(g.seed.nunique())
+    cls = np.array([[0.850, 0.976, 1.150][k % 3] for k in range(20)])
+    xs = np.linspace(0, 3, 31)
+    th = [(lambda v: (v * np.log10(v / v.mean())).sum())(0.976 + x * (cls - 0.976)) for x in xs]
+    a.plot(xs, th, color="#777777", lw=1.1, ls=(0, (4, 3)))
+    a.annotate("Proposition 1", (2.3, np.interp(2.3, xs, th)), xytext=(-8, 6), textcoords="offset points", ha="right", fontsize=6.6, color=MUTED)
+    a.errorbar(mu.index, mu, h, color=COL[NEW], marker="o", ms=5, mec="white", mew=0.8, capsize=2, lw=1.7)
+    a.annotate("simulated", (2, mu.loc[2.0]), xytext=(38, -12), textcoords="offset points", ha="right", fontsize=6.6)
+    a.set_xlabel("Spread of $\\theta$ (1 = default)")
+    a.set_title("(c) Quality gain from $\\theta$ alone")
+    fig.tight_layout(w_pad=0.9)
     save(fig, "fig_c4")
+
+
+def fig_channels(df):
+    """T3 and T7: the same methods on three channels."""
+    ms = [("Proportional Fair (PF)", "PF"), ("PF, updated per RB", "PF, updated per RB"), ("Round Robin (RR)", "Round robin"), ("RR + C3 Repair", "RR + C3"), (PFC, "PF + C3"), (OLD, "Previous C1-C5"), (NEW, "Upgraded")]
+    seeds = df[df.exp == "umaav"].seed.unique()
+    base = df[df.exp.isin(["main", "c5_order"]) & df.seed.isin(seeds)]
+    fig, ax = plt.subplots(1, 4, figsize=(7.16, 2.3), sharey=True)
+    for a, (d, k, t) in zip(ax, ((base, "outage", "(a) C5 channel: outage, %"), (base, "quality", "(b) C5 channel: quality"),
+                                 (df[df.exp == "umaav"], "outage", "(c) UMa-AV: outage, %"), (df[df.exp == "umaav"], "quality", "(d) UMa-AV: quality"))):
+        mu, h = ci(d, ["method"], k)
+        for i, (m, _) in enumerate(ms):
+            a.barh(i, mu[m], 0.66, color=COL[NEW] if m == NEW else "#b9c4d0")
+            a.errorbar(mu[m], i, xerr=h[m], color="#444444", lw=0.8, capsize=1.6)
+            a.text(mu[m] + h[m] + 0.02 * mu.max(), i, f"{mu[m]:.1f}", va="center", fontsize=6.6)
+        a.set_xlim(0, mu[[m for m, _ in ms]].max() * 1.24)
+        a.set_title(t, fontsize=7.2)
+        a.grid(axis="y", visible=False)
+        a.tick_params(length=0)
+    ax[0].set_yticks(range(len(ms)), [n for _, n in ms])
+    fig.tight_layout(w_pad=0.8)
+    save(fig, "fig_channels")
+
+
+def fig_reproduction():
+    d = pd.read_csv(OUT / "t8_reproduction.csv")
+    fig, ax = plt.subplots(1, 2, figsize=(7.16, 2.4), sharey=True)
+    col = {"Proposed / DQN": COL[DQN], "Proportional Fair (PF)": COL[PF], "Best-CQI": COL[NEW], "Round Robin (RR)": COL[PFC]}
+    for a, sw, xl in ((ax[0], "bandwidth", "Resource blocks $N$"), (ax[1], "step", "Bitrate step, Mbps")):
+        for m, c in col.items():
+            g = d[(d.sweep == sw) & (d.method == m)].sort_values("x")
+            a.plot(g.x, g.published, color=c, ls=(0, (4, 2)), marker="o", ms=4, mfc="white")
+            a.plot(g.x, g.ours, color=c, marker="o", ms=5, mec="white", mew=0.7, label=m.replace("Proportional Fair (PF)", "PF").replace("Round Robin (RR)", "Round robin"))
+        a.set_xlabel(xl)
+        a.set_xticks(sorted(d[d.sweep == sw].x.unique()))
+    ax[0].set_title("(a) Fleet quality vs. bandwidth")
+    ax[1].set_title("(b) Fleet quality vs. ladder step")
+    h, l = ax[0].get_legend_handles_labels()
+    h += [plt.Line2D([], [], color="#444444", marker="o", ms=4), plt.Line2D([], [], color="#444444", ls=(0, (4, 2)), marker="o", mfc="white", ms=4)]
+    fig.legend(h, l + ["ours", "published"], loc="upper center", ncol=6, bbox_to_anchor=(0.5, 1.06), columnspacing=1.2, handlelength=2.2)
+    fig.tight_layout(w_pad=1.2)
+    save(fig, "fig_reproduction")
 
 
 def fig_sweeps(df):
@@ -255,5 +315,7 @@ if __name__ == "__main__":
     fig_c2(df, pd.read_csv(OUT / "c2_prediction.csv"))
     fig_c4(df)
     fig_sweeps(df)
+    fig_channels(df)
+    fig_reproduction()
     fig_users(np.load(OUT / "traces.npz"))
     print("figures in", FIG)
