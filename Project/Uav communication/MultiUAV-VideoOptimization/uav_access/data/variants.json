@@ -1,0 +1,381 @@
+{
+ "joint allocation (full)": {
+  "setting": {
+   "rule": null,
+   "update": true,
+   "share": 1.5,
+   "safe": true,
+   "use_net": true,
+   "price": 0.06946616019680812,
+   "late": 0.39821559682780994,
+   "z": 3.120344102086468,
+   "eta": 0.5,
+   "guard": 0.4775709715433696,
+   "pmin": 0.0,
+   "bonus": 0.0,
+   "alpha": 0.25,
+   "floor": 0.5
+  },
+  "objective": 41.290495500843605
+ },
+ "full without safe MCS": {
+  "setting": {
+   "rule": null,
+   "update": true,
+   "share": 2.0,
+   "safe": false,
+   "use_net": true,
+   "price": 0.035526253054259736,
+   "late": 0.5400859889374324,
+   "z": 1.2524883758646757,
+   "eta": 0.5,
+   "guard": 0.7344892414686753,
+   "pmin": 0.0,
+   "bonus": 0.0,
+   "alpha": 0.25,
+   "floor": 0.5
+  },
+  "objective": 39.871200802967614
+ },
+ "full without forecast": {
+  "setting": {
+   "rule": null,
+   "update": true,
+   "share": 1.5,
+   "safe": true,
+   "use_net": false,
+   "price": 0.12692192489366044,
+   "late": 0.3538278040100204,
+   "z": 2.7534492321960853,
+   "eta": 0.5,
+   "guard": 0.611252934424643,
+   "pmin": 0.0,
+   "bonus": 0.0,
+   "alpha": 0.25,
+   "floor": 0.5
+  },
+  "objective": 40.790364266137
+ },
+ "full without price": {
+  "setting": {
+   "rule": null,
+   "update": true,
+   "share": 1.25,
+   "safe": true,
+   "use_net": true,
+   "price": 0.0,
+   "late": 0.4579109238480064,
+   "z": 1.7290068038623305,
+   "eta": 0.5,
+   "guard": 0.26318209755938127,
+   "pmin": 0.0,
+   "bonus": 0.0,
+   "alpha": 0.25,
+   "floor": 0.5
+  },
+  "objective": 37.984893229162225
+ },
+ "full without weights": {
+  "setting": {
+   "rule": null,
+   "update": true,
+   "share": 3.0,
+   "safe": true,
+   "use_net": true,
+   "price": 0.10326305080748911,
+   "late": 0.4062382727308617,
+   "z": 3.9555762583635956,
+   "eta": 0.0,
+   "guard": 0.0,
+   "pmin": 0.0,
+   "bonus": 0.0,
+   "alpha": 0.25,
+   "floor": 0.5
+  },
+  "objective": 41.11860420347191
+ },
+ "best fixed exponent": {
+  "setting": {
+   "rule": "pf",
+   "update": false,
+   "share": 99,
+   "safe": false,
+   "use_net": false,
+   "price": 0.0,
+   "late": 0.0,
+   "z": 0.0,
+   "eta": 0.0,
+   "guard": 0.0,
+   "pmin": 0.0,
+   "bonus": 0.0,
+   "alpha": 0.12937512986934147,
+   "floor": 0.14351900801183803
+  },
+  "objective": 30.17629365327952
+ },
+ "+ RB limit": {
+  "setting": {
+   "rule": "pf",
+   "update": false,
+   "share": 1.0,
+   "safe": false,
+   "use_net": false,
+   "price": 0.0,
+   "late": 0.0,
+   "z": 0.0,
+   "eta": 0.0,
+   "guard": 0.0,
+   "pmin": 0.0,
+   "bonus": 0.0,
+   "alpha": 0.577125614178366,
+   "floor": 0.18987267250241094
+  },
+  "objective": 36.701900963900705
+ },
+ "+ update within the TTI": {
+  "setting": {
+   "rule": "pf",
+   "update": true,
+   "share": 1.0,
+   "safe": false,
+   "use_net": false,
+   "price": 0.0,
+   "late": 0.0,
+   "z": 0.0,
+   "eta": 0.0,
+   "guard": 0.0,
+   "pmin": 0.0,
+   "bonus": 0.0,
+   "alpha": 0.6709854104915199,
+   "floor": 0.09909160309995908
+  },
+  "objective": 37.21783163486144
+ },
+ "+ safe MCS": {
+  "setting": {
+   "rule": "pf",
+   "update": true,
+   "share": 1.0,
+   "safe": true,
+   "use_net": false,
+   "price": 0.0,
+   "late": 0.0,
+   "z": 0.33068206042086756,
+   "eta": 0.0,
+   "guard": 0.0,
+   "pmin": 0.0,
+   "bonus": 0.0,
+   "alpha": 0.6966108503180051,
+   "floor": 0.1519938945748341
+  },
+  "objective": 38.4808408385529
+ },
+ "+ forecast": {
+  "setting": {
+   "rule": "pf",
+   "update": true,
+   "share": 1.0,
+   "safe": true,
+   "use_net": true,
+   "price": 0.0,
+   "late": 0.0,
+   "z": 0.971824080568031,
+   "eta": 0.0,
+   "guard": 0.0,
+   "pmin": 0.0,
+   "bonus": 0.0,
+   "alpha": 0.7871875189648443,
+   "floor": 0.10280978829602096
+  },
+  "objective": 38.71356452051254
+ },
+ "+ price": {
+  "setting": {
+   "rule": "pf",
+   "update": true,
+   "share": 1.0,
+   "safe": true,
+   "use_net": true,
+   "price": 0.038889740812583624,
+   "late": 0.0,
+   "z": 1.938975410447713,
+   "eta": 0.0,
+   "guard": 0.0,
+   "pmin": 0.0,
+   "bonus": 0.5618705581374684,
+   "alpha": 1.0631667472082345,
+   "floor": 0.09031814708309652
+  },
+  "objective": 40.07557215434595
+ },
+ "+ weights": {
+  "setting": {
+   "rule": "pf",
+   "update": true,
+   "share": 1.0,
+   "safe": true,
+   "use_net": true,
+   "price": 0.04398793938111638,
+   "late": 0.0,
+   "z": 1.6508275555439222,
+   "eta": 0.5,
+   "guard": 0.13275003025822163,
+   "pmin": 0.0,
+   "bonus": 0.8244648404922352,
+   "alpha": 0.9702118581918723,
+   "floor": 0.11950931641142132
+  },
+  "objective": 40.213634098708795
+ },
+ "Proportional fair": {
+  "setting": {
+   "rule": "pf",
+   "update": false,
+   "share": 99,
+   "safe": false,
+   "use_net": false,
+   "price": 0.0,
+   "late": 0.0,
+   "z": 0.0,
+   "eta": 0.0,
+   "guard": 0.0,
+   "pmin": 0.0,
+   "bonus": 0.0,
+   "alpha": 1.0,
+   "floor": 0.05639939595539469,
+   "long": true
+  },
+  "objective": 32.65694129957701
+ },
+ "Proportional fair + tools": {
+  "setting": {
+   "rule": "pf",
+   "update": true,
+   "share": 1.0,
+   "safe": true,
+   "use_net": true,
+   "price": 0.0,
+   "late": 0.0,
+   "z": 1.709289289477316,
+   "eta": 0.0,
+   "guard": 0.0,
+   "pmin": 0.0,
+   "bonus": 0.0,
+   "alpha": 1.0,
+   "floor": 0.03,
+   "long": true
+  },
+  "objective": 36.8796381427302
+ },
+ "Max-weight + tools": {
+  "setting": {
+   "rule": "maxweight",
+   "update": true,
+   "share": 1.0,
+   "safe": true,
+   "use_net": true,
+   "price": 0.0,
+   "late": 0.0895717011588944,
+   "z": 2.5559315334649373,
+   "eta": 0.0,
+   "guard": 0.0,
+   "pmin": 0.2,
+   "bonus": 0.0,
+   "alpha": 0.25,
+   "floor": 0.5
+  },
+  "objective": 39.34289508555518
+ },
+ "Round robin + tools": {
+  "setting": {
+   "rule": "rr",
+   "update": true,
+   "share": 4.0,
+   "safe": true,
+   "use_net": true,
+   "price": 0.0,
+   "late": 0.2335092490271207,
+   "z": 3.3003944002895644,
+   "eta": 0.0,
+   "guard": 0.0,
+   "pmin": 0.0,
+   "bonus": 0.0,
+   "alpha": 0.25,
+   "floor": 0.5
+  },
+  "objective": 39.7336822850195
+ },
+ "Deadline first + tools": {
+  "setting": {
+   "rule": "deadline",
+   "update": true,
+   "share": 1.25,
+   "safe": true,
+   "use_net": true,
+   "price": 0.0,
+   "late": 0.0,
+   "z": 1.3630608338276962,
+   "eta": 0.0,
+   "guard": 0.0,
+   "pmin": 0.0,
+   "bonus": 0.0,
+   "alpha": 1.0,
+   "floor": 0.38978183174020387
+  },
+  "objective": 39.55193614348351
+ },
+ "Max-weight": {
+  "setting": {
+   "rule": "maxweight",
+   "update": false,
+   "share": 99,
+   "safe": false,
+   "use_net": false,
+   "price": 0.0,
+   "late": 0.0,
+   "z": 0.0,
+   "eta": 0.0,
+   "guard": 0.0,
+   "pmin": 0.0,
+   "bonus": 0.0,
+   "alpha": 0.25,
+   "floor": 0.5
+  }
+ },
+ "Round robin": {
+  "setting": {
+   "rule": "rr",
+   "update": false,
+   "share": 99,
+   "safe": false,
+   "use_net": false,
+   "price": 0.0,
+   "late": 0.0,
+   "z": 0.0,
+   "eta": 0.0,
+   "guard": 0.0,
+   "pmin": 0.0,
+   "bonus": 0.0,
+   "alpha": 0.25,
+   "floor": 0.5
+  }
+ },
+ "Deadline first": {
+  "setting": {
+   "rule": "deadline",
+   "update": false,
+   "share": 99,
+   "safe": false,
+   "use_net": false,
+   "price": 0.0,
+   "late": 0.0,
+   "z": 0.0,
+   "eta": 0.0,
+   "guard": 0.0,
+   "pmin": 0.0,
+   "bonus": 0.0,
+   "alpha": 1.0,
+   "floor": 0.3
+  }
+ }
+}

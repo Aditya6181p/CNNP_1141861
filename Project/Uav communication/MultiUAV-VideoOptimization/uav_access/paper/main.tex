@@ -1,0 +1,47 @@
+% Multi-UAV video uplink paper, IEEE Access template.
+% Build: pdflatex main.tex (three times). Tables tab_*.tex and all figures are written by step7_figures.py.
+\documentclass{ieeeaccess}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+\makeatletter
+\AtBeginDocument{\DeclareMathVersion{bold}
+\SetSymbolFont{operators}{bold}{T1}{times}{b}{n}
+\SetSymbolFont{NewLetters}{bold}{T1}{times}{b}{it}
+\SetMathAlphabet{\mathrm}{bold}{T1}{times}{b}{n}
+\SetMathAlphabet{\mathit}{bold}{T1}{times}{b}{it}
+\SetMathAlphabet{\mathbf}{bold}{T1}{times}{b}{n}
+\SetMathAlphabet{\mathtt}{bold}{OT1}{pcr}{b}{n}
+\SetSymbolFont{symbols}{bold}{OMS}{cmsy}{b}{n}
+\renewcommand\boldmath{\@nomath\boldmath\mathversion{bold}}}
+\makeatother
+\begin{document}
+\history{Date of publication xxxx 00, 0000, date of current version xxxx 00, 0000.}
+\doi{10.1109/ACCESS.0000.DOI}
+\title{Reliability-Aware Uplink Scheduling for Multi-UAV Video Streaming With Per-Resource-Block Channel Prediction}
+\author{\uppercase{First A. Author}\authorrefmark{1},
+\uppercase{Second B. Author}\authorrefmark{1}, and
+\uppercase{Third C. Author}\authorrefmark{1}}
+\address[1]{Department, Institution, City, Country}
+\tfootnote{[Funding statement, or delete this line.]}
+\markboth{Author \headeretal: Reliability-Aware Uplink Scheduling for Multi-UAV Video}{Author \headeretal: Reliability-Aware Uplink Scheduling for Multi-UAV Video}
+\corresp{Corresponding author: First A. Author (e-mail: author@example.com).}
+\input{sections/abstract}
+\titlepgskip=-15pt
+\maketitle
+\input{sections/intro}
+\input{sections/related}
+\input{sections/model}
+\input{sections/method}
+\input{sections/setup}
+\input{sections/results}
+\input{sections/limits}
+\input{sections/references}
+\EOD
+\end{document}

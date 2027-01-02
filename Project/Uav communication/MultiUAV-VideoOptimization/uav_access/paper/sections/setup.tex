@@ -1,0 +1,47 @@
+\section{Simulation Setup}\label{sec:setup}
+Table~\ref{tab:settings} lists the settings. We study four load cases: 20, 30 and 40 UAVs on 10~MHz (52 RBs), and 20 UAVs on 5~MHz (25 RBs).
+
+\begin{table}[t]\caption{Simulation settings}\label{tab:settings}\centering\footnotesize
+\begin{tabular}{@{}ll@{}}\toprule
+RB bandwidth, TTI, carrier & 180 kHz, 1 ms, 3.5 GHz\\
+UAV distance, altitude, speed & 200--1700 m, $100\pm15$ m, 12 m/s\\
+Power limit; control $P_0$, factor & 23 dBm; $-80$ dBm per RB, 0.8\\
+Noise figure; interference over noise & 5 dB; $5\pm2$ dB\\
+Sounding period, delay & 5 TTIs, 2 TTIs\\
+Bitrate ladder; $T_0$ & 0.33--9.9 Mbps, step 0.33; 10 TTIs\\
+$\theta$, $\beta$ & 0.976, 143.2 \cite{mao}\\
+Mission priorities $m_k$ & 0.7, 1 or 2, drawn at random\\\midrule
+\multicolumn{2}{@{}l}{\emph{Proposed scheduler, tuned}}\\
+Exponents $\eta$, $\gamma$ & 0.5, 0.48\\
+Price $\lambda$, late value $h$, optimism $z$ & 0.069, 0.40, 3.1\\\midrule
+\multicolumn{2}{@{}l}{\emph{Forecast network}}\\
+Layers, batch, epochs & $34$--$32$--$32$--$2$, 2048, 16\\
+Optimizer & Adam, $3\cdot10^{-3}$, cosine decay\\
+Training data & 1.7 million RB samples\\\midrule
+\multicolumn{2}{@{}l}{\emph{DQN of \cite{mao}}}\\
+Layers, learning rate, discount & $2\times256$, $10^{-3}$, 0.95\\
+Episodes of 2000 TTIs & 2000 (20 and 40 UAVs), 1000 (others)\\\bottomrule
+\end{tabular}\end{table}
+
+\subsection{Reproduction of the Reference Scheduler}\label{sec:repro}
+Three parameters of the error-free channel model in \cite{mao} are not published: the CQI step probabilities, the CQI ceiling per distance, and the floor of the average bitrate. We fitted them to the published results of proportional fair (PF), best-CQI and round robin (RR), read from the figures with an error of about $\pm0.3$. The DQN was then trained as described in \cite{mao}, and only afterwards compared with its published results (Fig.~\ref{fig:reproduction}). The mean difference over bandwidths and UAV numbers is 0.7 quality points and the largest is 0.9, at values of 20 to 45. The gain of the DQN over PF is 12.5\%, against 12.0\% published. We conclude that our implementation represents the method.
+
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{figures/fig_reproduction.pdf}
+\caption{Published values of \cite{mao} (lines) and our reproduction (dots). The DQN values were not used for calibration.}\label{fig:reproduction}\end{figure}
+
+For all other experiments the DQN is retrained on the aerial channel for each load case, and the floor of its average bitrate is the best of eight values.
+
+\subsection{Other Schedulers}\label{sec:baselines}
+Four more schedulers are compared, each in two versions.
+\begin{itemize}
+\item \emph{Proportional fair}: an RB goes to the UAV with the largest ratio of reported rate to average bitrate over about 200~TTIs.
+\item \emph{Max-weight}: an RB goes to the UAV with the largest product of send-queue length and reported rate.
+\item \emph{Round robin}: RBs are given out in turn.
+\item \emph{Deadline first}: the uplink rule of SMEC \cite{smec}, which serves the request with the least remaining time first. We order UAVs by the age of their oldest unsent video. A UAV receives its best RBs until its queue is empty, and RBs that are left are shared by PF. The paper does not state how RBs are divided, so this part is our reading.
+\end{itemize}
+The first version is the plain rule with the last sounding and conventional link adaptation. The second version, ``with basic tools'', receives an RB limit per UAV, averages or queues that are updated after every assigned RB, the safe MCS, and our per-RB forecast. It does not receive the price, the weights or the joint choice.
+
+\subsection{Tuning and Statistics}\label{sec:stats}
+Every scheduler and every step of the ablation has its own search over its free parameters, with 30 settings per variant (15 for variants with one or two parameters), the same tuning seeds and the same objective. An ablation that keeps the settings of the full model would exaggerate the value of each part. The objective was fixed before tuning. It rewards quality and mission-weighted quality in equal parts and penalizes UAV-TTIs without data, stalls and block errors. One setting per variant is used for all load cases. Seeds for calibration, training, tuning and test do not overlap, and the test seeds were used only for the results in this paper.
+
+Each load case has 40 random placements of 5~s, and each changed condition has 20. All schedulers see the same channels and the same random numbers for block errors. Every trained scheduler was trained five times with different seeds, and every placement is played with all five versions. The five results are averaged first, so that a placement counts once. Differences are then taken per placement, and the 95\% confidence interval (CI) is $\bar d\pm t_{0.975,n-1}\,s_d/\sqrt n$ with $n$ placements. The intervals thus describe the variation over placements. The variation over training runs is given in the text where it matters.

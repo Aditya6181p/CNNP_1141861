@@ -1,0 +1,21 @@
+\section{Introduction}\label{sec:intro}
+\PARstart{L}{ive} video from uncrewed aerial vehicles (UAVs) is used to watch traffic, wildlife, rivers and disaster areas. When many UAVs share one cell, the uplink is the bottleneck. In every transmission time interval (TTI) the base station (BS) decides which UAV gets which resource block (RB), which modulation and coding scheme (MCS) it uses, and hence which video bitrate it can send.
+
+Mao \emph{et al.} \cite{mao} split this decision into two layers. A deep Q-network (DQN) picks a fairness exponent in every TTI, and closed-form rules then give each RB to the UAV with the largest weighted spectral efficiency. That design was studied with channel reports that are current and error-free. Three things differ on a real aerial uplink:
+\begin{itemize}
+\item The channel knowledge is several TTIs old and noisy, and transmitted blocks fail.
+\item A UAV at 100~m altitude mostly has line of sight, so its RBs look alike. A rule that compares UAVs RB by RB then gives nearly the whole band to one UAV.
+\item The bitrate moves on a discrete ladder, so capacity between two steps is lost.
+\end{itemize}
+
+We propose a scheduler that decides on the bitrate that is expected to \emph{arrive}. The contributions are:
+\begin{enumerate}
+\item \textbf{A per-RB channel forecast with uncertainty, used for a safe MCS choice.} A small network shared by all UAVs and RBs predicts the channel at transmission time and how far the prediction can be trusted. It uses the soundings of the whole fleet, because interference from other cells is common to all UAVs. Among all MCS levels that carry the same video bitrate, the scheduler takes the one that is least likely to fail.
+\item \textbf{A weight and price design.} A price rewards serving a UAV that would receive nothing in a TTI. It reduces delivery gaps and block errors, but costs perceived quality under heavy load, and we quantify this trade-off. Weights favor UAVs with a high mission priority and UAVs whose video is about to freeze.
+\item \textbf{A joint choice of RBs, bitrate and MCS} by expected delivered bitrate. It is a refinement on top of the first two parts, not the main source of the gain.
+\item \textbf{An evaluation that separates simple remedies from new parts.} The ablation adds one part at a time and tunes every step on its own. Four other schedulers are tested both as published and with our basic tools. Played video is scored with VMAF curves measured on drone footage of four scene types.
+\end{enumerate}
+
+The last point changes how the results should be read. A tuned exponent and a plain limit on the number of RBs per UAV already give most of the quality gain over the scheduler of \cite{mao}. What the proposed parts add is mainly reliability: fewer block errors, fewer TTIs without data, and control over which UAVs are favored.
+
+Section~\ref{sec:related} reviews related work. Sections~\ref{sec:model} and~\ref{sec:problem} give the system model and the problem. Section~\ref{sec:method} describes the scheduler and Section~\ref{sec:setup} the simulation setup. Section~\ref{sec:results} presents the results, Section~\ref{sec:limits} their limitations, and Section~\ref{sec:conclusion} concludes.

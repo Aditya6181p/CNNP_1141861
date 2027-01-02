@@ -1,0 +1,54 @@
+\section{Proposed Scheduler}\label{sec:method}
+Fig.~\ref{fig:block} shows the steps of one TTI.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\columnwidth]{figures/fig_block.pdf}
+\caption{One TTI of the proposed scheduler. Delivered bitrates and pending retransmissions feed back into the weights.}\label{fig:block}
+\end{figure}
+
+\subsection{Per-RB Forecast With Uncertainty}
+For every pair $(k,n)$ a network with two hidden layers of 32 units, shared by all pairs, returns the mean $\mu_{k,n}$, as a correction to the last sounding, and the standard deviation $\sigma_{k,n}$ of the spectral efficiency at transmission time. The 34 inputs are the last four soundings of the RB and of its two neighbors on each side, their wideband means, spread, trend and age, the power headroom, and five values of the interference shared by the fleet. Because interference from other cells is common to all UAVs on an RB, the soundings of the \emph{other} UAVs are informative. The relative deviation of each new sounding from its wideband mean is averaged over all UAVs sounded in the same TTI and over four neighboring RBs. With 20 UAVs and a sounding period of 5~TTIs, four UAVs are sounded in every TTI, so this estimate is on average two TTIs fresher than a UAV's own sounding.
+
+The loss is $\mathbb{E}[(r-\mu)^2]+0.1\,\mathbb{E}[\log\sigma+(r-\mu)^2/(2\sigma^2)]$, where the gradient of the second term is stopped at $\mu$. Training uses 320 simulated episodes with 12, 20 or 40 UAVs, speeds from 3 to 30~m/s, mean interference from 2 to 12~dB over noise, and different sounding periods and delays. An earlier version was trained at an interference of 5~dB only. Section~\ref{sec:cond} compares both.
+
+\subsection{Success Probability and Safe MCS}
+Let UAV $k$ hold a set $\mathcal A$ of $n$ RBs with forecast capacity $C=\sum_{u\in\mathcal A}\mu_{k,u}$, reduced if the power limit is exceeded. For an MCS of spectral efficiency $e$ let $\hat\sigma^2=(1+a_1(n-1))\sum_{u\in\mathcal A}\sigma^2_{k,u}$ and $g=(ne-C)/\hat\sigma$. The success probability is approximated by
+\begin{align}
+p&=1-\frac{1}{\big(1+e^{a_3(a_2-g)}\big)\big(1+e^{-4.5(o-0.15)}\big)},\label{eq:success}\\
+o&=(\max(g,0)+a_4)\,\hat\sigma/C.\nonumber
+\end{align}
+The first factor is the chance that the rate exceeds the capacity, and the second is the error rate at the expected overload $o$. The constants $a_1,\dots,a_4$ are fitted on training channels.
+
+The bitrate ladder is coarser than the MCS table, so several MCS levels often carry the same ladder rate. The lowest of them has the largest $p$ and is the only one that needs to be considered. We call this the safe MCS.
+
+\subsection{Weights and Outage Price}
+The weight of a UAV is
+\begin{equation}
+w_k=\theta\,m_k^{\eta}\,\min\{\max(3c_1/\tilde D_k,1),6\}^{\gamma},\label{eq:weight}
+\end{equation}
+where $\tilde D_k$ is the mean delivered bitrate over about 200~TTIs. The last factor raises the weight of a UAV whose bitrate nears the lowest ladder rates and whose video is therefore about to freeze. The outage price $\lambda_k$ rewards a delivered block whatever its size. It is lowered when a retransmission of this UAV is already due.
+
+\subsection{Joint Choice of RBs, Bitrate and MCS}
+Let $P_k$ be the sum of delivered rates in the quality window, including the expected rate of blocks that wait for a retransmission. The utility of sending ladder rate $c$ is
+\begin{equation}
+U_k=\big(p+h(1-p)\big)\,w_k\log_{10}\!\Big(1+\frac{c}{P_k}\Big)+p\,\lambda_k,\label{eq:utility}
+\end{equation}
+where $h$ is the value left in a failed block. The search over $c$ starts at the rate supported by the optimistic forecast $\mu+z\sigma$ and moves down until $U_k$ stops rising.
+
+Algorithm~\ref{alg} raises $\sum_kU_k$ greedily by utility per RB. It then tries to move each RB to another UAV or to swap it. Only the four most promising swaps of an RB, ranked by first-order gain, are evaluated exactly.
+
+\begin{algorithm}[t]
+\caption{Proposed scheduler, one TTI}\label{alg}
+\begin{algorithmic}[1]
+\STATE Forecast $\mu_{k,n},\sigma_{k,n}$ for all UAVs and RBs
+\STATE Compute $w_k$, $\lambda_k$ and $P_k$; set $\mathcal A_k=\emptyset$ for all $k$
+\REPEAT
+\STATE For each $k$, find the bundle of its best free RBs with the largest gain of $U_k$ per RB, up to the limit $q$
+\STATE Give the best bundle over all $k$ to its UAV
+\UNTIL{no bundle has a positive gain or no RB is free}
+\STATE For each RB, apply the best improving move or swap
+\STATE Send for each UAV the bitrate and safe MCS that maximize $U_k(\mathcal A_k)$
+\end{algorithmic}
+\end{algorithm}
+
+\textbf{Complexity.} The forecast costs $O(KN)$ network evaluations, the greedy phase $O(KNq)$ evaluations of \eqref{eq:utility}, and the improvement pass $O(KN)$ evaluations and $O(N(K+N))$ simple operations, with $q=\max(4,\lceil1.5N/K\rceil)$.

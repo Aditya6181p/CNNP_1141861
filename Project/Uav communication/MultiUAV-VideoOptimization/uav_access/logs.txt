@@ -1,0 +1,404 @@
+[2026-12-31 04:24:48] [    1.2 s] START    python 3.13.18, numpy 2.5.3, numba 0.68.1, Linux, 2 cores, 1 workers, full run
+
+====================================================================================================
+STEP 0: Record of failures and successes that led to this version
+====================================================================================================
+[2026-12-31 04:24:48] [    1.2 s] HISTORY  --- earlier versions ---
+[2026-12-31 04:24:48] [    1.2 s] FAILED   attention-PPO and SAC that learn one priority per UAV: no gain over a simple rule, because reweighting a per-RB rule cannot see the bitrate ladder
+[2026-12-31 04:24:48] [    1.2 s] FAILED   wideband LSTM/GRU channel predictor: it shifts all RBs of a UAV together, so it cannot tell which RB is better
+[2026-12-31 04:24:48] [    1.2 s] FAILED   learned policy on top of the new allocator (515 and 42 parameters, 5 runs): same quality at equal outage, only another point on the same curve
+[2026-12-31 04:24:48] [    1.2 s] FAILED   repair step C3 behind the new allocator: quality 0.75 lower; it is no longer part of the system
+[2026-12-31 04:24:48] [    1.2 s] SUCCESS  allocation by expected delivered bitrate, and choosing the safest MCS that carries the same bitrate (block errors roughly halved)
+[2026-12-31 04:24:48] [    1.2 s] ISSUE    old simulator: motion 25 times faster than fading, invented content classes, one training seed range overlapping the test seeds
+[2026-12-31 04:24:48] [    1.2 s] HISTORY  --- while building this version ---
+[2026-12-31 04:24:48] [    1.2 s] FAILED   first version of the new channel: the line-of-sight state flickered every millisecond near the threshold; found by the Doppler check of step 1, fixed by interpolating over 10 m of flight
+[2026-12-31 04:24:48] [    1.2 s] FAILED   first forecast network (own soundings only, error 0.784 on the channel of that day): fewer block errors, but no better quality
+[2026-12-31 04:24:48] [    1.2 s] SUCCESS  adding the interference seen by all other UAVs, which is fresher: error 0.742, block errors below 6 %
+[2026-12-31 04:24:48] [    1.2 s] FAILED   forecast without a stall guard: weak UAVs got less service and their video froze more often
+[2026-12-31 04:24:48] [    1.2 s] SUCCESS  stall guard (more weight when the recent bitrate nears the lowest video rate): stalls on the tuning seeds from 2.2 % to 0.8 %
+[2026-12-31 04:24:48] [    1.2 s] SUCCESS  testing only the 4 most promising swaps per RB: improvement pass about 5 times faster, same quality
+[2026-12-31 04:24:48] [    1.2 s] ISSUE    review: the ablation did not test the RB limit alone, and its settings were tuned for the full model only
+[2026-12-31 04:24:48] [    1.2 s] SUCCESS  every rung and every baseline now has its own search; a tuned exponent and the RB limit turned out to give most of the quality gain
+[2026-12-31 04:24:48] [    1.2 s] SUCCESS  forecast trained at interference from 2 to 12 dB instead of 5 dB: far fewer block errors when interference is 5 dB stronger
+[2026-12-31 04:24:48] [    1.2 s] FAILED   reliability floor (never send a block below a success probability): the search did not select it, because failed blocks still help on average
+[2026-12-31 04:24:48] [    1.2 s] FAILED   the base paper's quality constants (0.976, 143.2) on real drone video: mean error 0.41 of 3.08, so played video is scored with measured VMAF curves
+[2026-12-31 04:24:48] [    1.2 s] DONE     step 0 finished in 0 s
+
+====================================================================================================
+STEP 1: Corrected simulator
+====================================================================================================
+[2026-12-31 04:24:48] [    1.2 s] ISSUE    motion ran 25 times faster than the fading, shadowing changed within milliseconds, and link direction was unclear
+[2026-12-31 04:24:48] [    1.2 s] CAUSE    the old channel used mobility_time_scale = 25, a Doppler term scaled by 0.25 and a shadowing correlation of 0.92 per TTI
+[2026-12-31 04:24:48] [    1.2 s] FIX      one speed for both: position moves by v t and fading uses v fc / c; shadowing decorrelates over 50 m of flight
+[2026-12-31 04:24:48] [    1.2 s] FIX      uplink made explicit: the base station measures sounding signals (SRS), every UAV has a 23 dBm limit and open-loop power control
+[2026-12-31 04:24:48] [    1.2 s] FIX      path loss, line-of-sight probability, shadowing and K factor of 3GPP TR 36.777 UMa-AV are the main case, not a side test
+[2026-12-31 04:24:49] [    2.0 s] SUCCESS  UAVs move at the real speed: 24.0 m in 2 s at 12 m/s
+[2026-12-31 04:24:49] [    2.0 s] SUCCESS  Doppler from the same speed: 140.1 Hz at 12 m/s and 3.5 GHz
+[2026-12-31 04:24:55] [    7.8 s] SUCCESS  fading speed follows the UAV speed: measured 85 Hz at 6 m/s and 159 Hz at 12 m/s (99 % of the envelope spectrum, halved; interference held constant)
+[2026-12-31 04:24:55] [    7.8 s] SUCCESS  no flicker of the line-of-sight state: 0.43 jumps above 6 dB per second and UAV
+[2026-12-31 04:24:56] [    9.3 s] TABLE    link statistics by distance
+[2026-12-31 04:24:56] [    9.3 s] TABLE                  los  sinr_db  full_power_rbs  wrong_cqi  cqi_spread_over_rbs
+[2026-12-31 04:24:56] [    9.3 s] TABLE    ring                                                                      
+[2026-12-31 04:24:56] [    9.3 s] TABLE    <600 m       0.98    12.25          524.08       0.67                 1.08
+[2026-12-31 04:24:56] [    9.3 s] TABLE    600-1000 m   0.95     9.23           29.87       0.68                 1.08
+[2026-12-31 04:24:56] [    9.3 s] TABLE    1000-1400 m  0.92     8.20           11.61       0.69                 1.13
+[2026-12-31 04:24:56] [    9.3 s] TABLE    >1400 m      0.86     9.07           25.70       0.70                 1.22
+[2026-12-31 04:24:56] [    9.3 s] RESULT   line of sight for 92 % of the UAVs; the reported CQI differs from the CQI at transmission in 69 % of the cases
+[2026-12-31 04:24:56] [    9.3 s] NOTE     do RBs have to be contiguous? Not with CP-OFDM: TS 38.214 resource allocation type 0 allows any set of RB groups (4 RBs per group at 52 RBs). Single RBs are the base paper's model and the main case; step 5 also tests groups of 4
+[2026-12-31 04:24:56] [    9.4 s] DONE     step 1 finished in 8 s
+
+====================================================================================================
+STEP 2: Video quality model from real UAV footage
+====================================================================================================
+[2026-12-31 04:24:56] [    9.4 s] ISSUE    earlier versions assumed three content classes with invented (theta, beta)
+[2026-12-31 04:24:56] [    9.4 s] FIX      measured: 4 real drone clips from 4 scene types (Songdo, street crossing, savanna: MIT licence; river: CC BY 4.0), 16 views, 8 bitrates each, scored with VMAF
+[2026-12-31 04:24:56] [    9.4 s] TABLE    VMAF by bitrate (Mbps)
+[2026-12-31 04:24:56] [    9.4 s] TABLE    target_mbps                   0.33  0.66  0.99  1.65   2.64   3.96   5.94   9.90
+[2026-12-31 04:24:56] [    9.4 s] TABLE    clip            view                                                            
+[2026-12-31 04:24:56] [    9.4 s] TABLE    Songdo traffic  bottom right  40.0  70.3  82.0  91.1   95.6   97.9   99.3  100.0
+[2026-12-31 04:24:56] [    9.4 s] TABLE                    centre        36.7  64.8  77.2  87.6   93.2   96.0   97.6   98.6
+[2026-12-31 04:24:56] [    9.4 s] TABLE                    top left      44.6  65.5  77.4  86.3   91.4   93.8   95.3   96.4
+[2026-12-31 04:24:56] [    9.4 s] TABLE                    whole scene   24.0  49.4  62.9  77.3   86.6   91.9   94.9   97.0
+[2026-12-31 04:24:56] [    9.4 s] TABLE    river           bottom right   6.5  20.1  29.8  42.0   53.9   64.2   73.9   84.9
+[2026-12-31 04:24:56] [    9.4 s] TABLE                    centre         6.1  18.0  26.9  38.1   49.4   59.8   69.6   81.8
+[2026-12-31 04:24:56] [    9.4 s] TABLE                    top left       5.8  14.7  21.3  32.0   42.7   53.1   64.2   77.3
+[2026-12-31 04:24:56] [    9.4 s] TABLE                    whole scene    5.6  16.8  25.2  35.4   45.5   55.4   64.9   76.1
+[2026-12-31 04:24:56] [    9.4 s] TABLE    savanna         bottom right  14.0  41.9  57.1  72.2   83.2   89.9   94.6   98.8
+[2026-12-31 04:24:56] [    9.4 s] TABLE                    centre        22.7  52.7  67.2  81.0   89.8   95.0   98.8  100.0
+[2026-12-31 04:24:56] [    9.4 s] TABLE                    top left      18.9  51.2  66.9  80.7   89.0   94.1   97.7  100.0
+[2026-12-31 04:24:56] [    9.4 s] TABLE                    whole scene   21.0  50.4  65.9  78.2   85.6   89.8   93.1   96.1
+[2026-12-31 04:24:56] [    9.4 s] TABLE    street crossing bottom right  27.0  68.5  80.7  89.9   96.2  100.0  100.0  100.0
+[2026-12-31 04:24:56] [    9.4 s] TABLE                    centre        34.2  65.7  78.2  88.5   95.6   99.8  100.0  100.0
+[2026-12-31 04:24:56] [    9.4 s] TABLE                    top left      27.3  71.4  85.1  94.9  100.0  100.0  100.0  100.0
+[2026-12-31 04:24:56] [    9.4 s] TABLE                    whole scene   21.2  52.8  69.5  84.2   92.6   97.8  100.0  100.0
+[2026-12-31 04:24:56] [    9.4 s] TABLE    fit of Q = theta * log10(beta * R), and the error of the base paper's fixed values
+[2026-12-31 04:24:56] [    9.4 s] TABLE                   clip          view  theta    beta  error  paper_error
+[2026-12-31 04:24:56] [    9.4 s] TABLE    0    Songdo traffic  bottom right  1.534  32.195  0.215        0.395
+[2026-12-31 04:24:56] [    9.4 s] TABLE    1    Songdo traffic        centre  1.646  21.178  0.180        0.335
+[2026-12-31 04:24:56] [    9.4 s] TABLE    2    Songdo traffic      top left  1.373  41.993  0.128        0.253
+[2026-12-31 04:24:56] [    9.4 s] TABLE    3    Songdo traffic   whole scene  1.928   8.648  0.116        0.418
+[2026-12-31 04:24:56] [    9.4 s] TABLE    4             river  bottom right  1.618   3.827  0.034        1.121
+[2026-12-31 04:24:56] [    9.4 s] TABLE    5             river        centre  1.422   3.879  0.039        1.271
+[2026-12-31 04:24:56] [    9.4 s] TABLE    6             river      top left  1.206   3.825  0.059        1.402
+[2026-12-31 04:24:56] [    9.4 s] TABLE    7             river   whole scene  1.304   3.991  0.033        1.324
+[2026-12-31 04:24:56] [    9.4 s] TABLE    8           savanna  bottom right  2.369   4.733  0.099        0.651
+[2026-12-31 04:24:56] [    9.4 s] TABLE    9           savanna        centre  2.268   6.785  0.130        0.470
+[2026-12-31 04:24:56] [    9.4 s] TABLE    10          savanna      top left  2.367   5.951  0.150        0.522
+[2026-12-31 04:24:56] [    9.4 s] TABLE    11          savanna   whole scene  2.186   6.730  0.143        0.490
+[2026-12-31 04:24:56] [    9.4 s] TABLE    12  street crossing  bottom right  1.934  12.932  0.284        0.475
+[2026-12-31 04:24:56] [    9.4 s] TABLE    13  street crossing        centre  1.767  17.073  0.184        0.382
+[2026-12-31 04:24:56] [    9.4 s] TABLE    14  street crossing      top left  1.931  14.578  0.336        0.544
+[2026-12-31 04:24:56] [    9.4 s] TABLE    15  street crossing   whole scene  2.158   7.682  0.198        0.478
+[2026-12-31 04:24:56] [    9.4 s] SUCCESS  the logarithmic model of the base paper describes real UAV video below 4 Mbps: mean error 0.146 on a scale of 0 to 3.08
+[2026-12-31 04:24:56] [    9.4 s] FAILED   the base paper's fixed values fit this footage: mean error 0.66; step 5 therefore also scores both models with the measured VMAF curves themselves
+[2026-12-31 04:24:56] [    9.4 s] DONE     step 2 finished in 0 s
+[2026-12-31 04:24:56] [    9.4 s] END      finished; all FAILED checks of this run are in the log
+[2026-12-30 23:20:10] [   54.8 s] ACTION   forecast run 2: 1728000 training samples from 320 channels; error when the last sounding is simply reused: 0.884 bit/s/Hz
+[2026-12-30 23:20:10] [   54.8 s] ACTION   forecast run 1: 1728000 training samples from 320 channels; error when the last sounding is simply reused: 0.848 bit/s/Hz
+[2026-12-30 23:20:21] [   65.8 s] ACTION   forecast run 1: epoch 4/16, validation error 0.619
+[2026-12-30 23:20:22] [   66.7 s] ACTION   forecast run 2: epoch 4/16, validation error 0.648
+[2026-12-30 23:20:33] [   77.3 s] ACTION   forecast run 1: epoch 8/16, validation error 0.618
+[2026-12-30 23:20:34] [   78.2 s] ACTION   forecast run 2: epoch 8/16, validation error 0.647
+[2026-12-30 23:20:44] [   88.0 s] ACTION   forecast run 1: epoch 12/16, validation error 0.617
+[2026-12-30 23:20:44] [   88.4 s] ACTION   forecast run 2: epoch 12/16, validation error 0.647
+[2026-12-30 23:20:54] [   98.6 s] ACTION   forecast run 2: epoch 16/16, validation error 0.647
+[2026-12-30 23:20:55] [   99.3 s] ACTION   forecast run 1: epoch 16/16, validation error 0.617
+[2026-12-30 23:21:22] [  126.3 s] ACTION   forecast run 4: 1728000 training samples from 320 channels; error when the last sounding is simply reused: 0.810 bit/s/Hz
+[2026-12-30 23:21:24] [  127.9 s] ACTION   forecast run 3: 1728000 training samples from 320 channels; error when the last sounding is simply reused: 0.836 bit/s/Hz
+[2026-12-30 23:21:32] [  136.4 s] ACTION   forecast run 4: epoch 4/16, validation error 0.587
+[2026-12-30 23:21:35] [  139.4 s] ACTION   forecast run 3: epoch 4/16, validation error 0.627
+[2026-12-30 23:21:42] [  146.5 s] ACTION   forecast run 4: epoch 8/16, validation error 0.584
+[2026-12-30 23:21:47] [  151.0 s] ACTION   forecast run 3: epoch 8/16, validation error 0.625
+[2026-12-30 23:21:53] [  157.5 s] ACTION   forecast run 4: epoch 12/16, validation error 0.584
+[2026-12-30 23:21:59] [  163.8 s] ACTION   forecast run 3: epoch 12/16, validation error 0.624
+[2026-12-30 23:22:04] [  168.3 s] ACTION   forecast run 4: epoch 16/16, validation error 0.583
+[2026-12-30 23:22:10] [  174.1 s] ACTION   forecast run 3: epoch 16/16, validation error 0.624
+[2026-12-30 23:22:23] [  187.2 s] ACTION   forecast run 5: 1728000 training samples from 320 channels; error when the last sounding is simply reused: 0.854 bit/s/Hz
+[2026-12-30 23:22:30] [  194.2 s] ACTION   forecast run 5: epoch 4/16, validation error 0.641
+[2026-12-30 23:22:36] [  200.6 s] ACTION   forecast run 5: epoch 8/16, validation error 0.640
+[2026-12-30 23:22:43] [  207.4 s] ACTION   forecast run 5: epoch 12/16, validation error 0.639
+[2026-12-30 23:22:50] [  214.7 s] ACTION   forecast run 5: epoch 16/16, validation error 0.639
+base paper DQN [paper, 20 UAVs, 10 MHz, run 4]: 2000 episodes in 1570 s, reward per episode 5510 -> 10701
+base paper DQN [paper, 20 UAVs, 10 MHz, run 5]: 2000 episodes in 1567 s, reward per episode 5527 -> 10811
+
+====================================================================================================
+STEP 5: Tune every ablation rung and every baseline with the same search
+====================================================================================================
+[2026-12-30 23:40:41] [ 1040.6 s] ACTION   joint allocation (full): objective 41.29 with {'share': 1.5, 'late': 0.398, 'z': 3.12, 'pmin': 0.0, 'price': 0.069, 'eta': 0.5, 'guard': 0.478}
+/home/claude/w/proj/uav_access/metrics.py:92: RuntimeWarning: Mean of empty slice
+  out["bler"] = 100.0 * float(B[WARM:][used].mean())
+/usr/local/lib/python3.13/site-packages/numpy/_core/_methods.py:142: RuntimeWarning: invalid value encountered in divide
+  ret = ret.dtype.type(ret / rcount)
+[2026-12-30 23:52:59] [ 1778.7 s] ACTION   full without safe MCS: objective 39.87 with {'share': 2.0, 'late': 0.54, 'z': 1.252, 'pmin': 0.0, 'price': 0.036, 'eta': 0.5, 'guard': 0.734}
+[2026-12-30 23:59:49] [ 2189.2 s] ACTION   full without forecast: objective 40.79 with {'share': 1.5, 'late': 0.354, 'z': 2.753, 'pmin': 0.0, 'price': 0.127, 'eta': 0.5, 'guard': 0.611}
+[2026-12-31 00:07:22] [ 2642.2 s] ACTION   full without price: objective 37.98 with {'share': 1.25, 'late': 0.458, 'z': 1.729, 'pmin': 0.0, 'eta': 0.5, 'guard': 0.263}
+[2026-12-31 00:19:03] [ 3342.8 s] ACTION   full without weights: objective 41.12 with {'share': 3.0, 'late': 0.406, 'z': 3.956, 'pmin': 0.0, 'price': 0.103}
+[2026-12-31 00:19:27] [ 3366.8 s] ACTION   best fixed exponent: objective 30.18 with {'alpha': 0.129, 'floor': 0.144}
+[2026-12-31 00:20:15] [ 3414.8 s] ACTION   + RB limit: objective 36.70 with {'alpha': 0.577, 'floor': 0.19, 'share': 1.0}
+[2026-12-31 00:21:06] [ 3465.5 s] ACTION   + update within the TTI: objective 37.22 with {'alpha': 0.671, 'floor': 0.099, 'share': 1.0}
+[2026-12-31 00:21:54] [ 3513.9 s] ACTION   + safe MCS: objective 38.48 with {'alpha': 0.697, 'floor': 0.152, 'share': 1.0, 'late': 0.0, 'z': 0.331, 'pmin': 0.0}
+[2026-12-31 00:24:40] [ 3680.0 s] ACTION   + forecast: objective 38.71 with {'alpha': 0.787, 'floor': 0.103, 'share': 1.0, 'late': 0.0, 'z': 0.972, 'pmin': 0.0}
+[2026-12-31 00:27:53] [ 3872.4 s] ACTION   + price: objective 40.08 with {'alpha': 1.063, 'floor': 0.09, 'share': 1.0, 'late': 0.0, 'z': 1.939, 'pmin': 0.0, 'price': 0.039, 'bonus': 0.562}
+[2026-12-31 00:30:57] [ 4056.7 s] ACTION   + weights: objective 40.21 with {'alpha': 0.97, 'floor': 0.12, 'share': 1.0, 'late': 0.0, 'z': 1.651, 'pmin': 0.0, 'price': 0.044, 'bonus': 0.824, 'eta': 0.5, 'guard': 0.133}
+[2026-12-31 00:31:24] [ 4084.2 s] ACTION   Proportional fair: objective 32.66 with {'floor': 0.056}
+[2026-12-31 00:37:26] [ 4446.4 s] ACTION   Proportional fair + tools: objective 36.88 with {'floor': 0.03, 'share': 1.0, 'late': 0.0, 'z': 1.709, 'pmin': 0.0}
+[2026-12-31 00:43:01] [ 4780.7 s] ACTION   Max-weight + tools: objective 39.34 with {'share': 1.0, 'late': 0.09, 'z': 2.556, 'pmin': 0.2}
+[2026-12-31 00:48:03] [ 5082.5 s] ACTION   Round robin + tools: objective 39.73 with {'share': 4.0, 'late': 0.234, 'z': 3.3, 'pmin': 0.0}
+[2026-12-31 00:53:31] [ 5411.2 s] ACTION   Deadline first + tools: objective 39.55 with {'floor': 0.39, 'share': 1.25, 'late': 0.0, 'z': 1.363, 'pmin': 0.0}
+
+====================================================================================================
+STEP 6: Comparison, ablation and changed conditions on fresh test seeds
+====================================================================================================
+[2026-12-31 01:12:15] [    0.0 s] ACTION   289 episodes of 5 s left to play
+[2026-12-31 01:26:45] [  869.8 s] ACTION   14/289 episodes after 870 s
+[2026-12-31 01:39:14] [ 1619.1 s] ACTION   28/289 episodes after 1619 s
+[2026-12-31 01:55:03] [ 2568.2 s] ACTION   42/289 episodes after 2568 s
+[2026-12-31 02:10:26] [ 3490.8 s] ACTION   56/289 episodes after 3491 s
+[2026-12-31 02:27:02] [ 4487.0 s] ACTION   70/289 episodes after 4487 s
+[2026-12-31 02:39:21] [ 5226.0 s] ACTION   84/289 episodes after 5226 s
+[2026-12-31 02:54:35] [ 6140.3 s] ACTION   98/289 episodes after 6140 s
+[2026-12-31 03:05:29] [ 6793.7 s] ACTION   112/289 episodes after 6794 s
+[2026-12-31 03:17:30] [ 7514.8 s] ACTION   126/289 episodes after 7515 s
+[2026-12-31 03:28:07] [ 8152.3 s] ACTION   140/289 episodes after 8152 s
+[2026-12-31 03:37:08] [ 8692.9 s] ACTION   154/289 episodes after 8693 s
+[2026-12-31 03:39:39] [ 8844.3 s] ACTION   168/289 episodes after 8844 s
+[2026-12-31 03:42:54] [ 9038.9 s] ACTION   182/289 episodes after 9039 s
+[2026-12-31 03:45:53] [ 9218.3 s] ACTION   196/289 episodes after 9218 s
+[2026-12-31 03:48:51] [ 9396.5 s] ACTION   210/289 episodes after 9396 s
+[2026-12-31 03:52:05] [ 9590.0 s] ACTION   224/289 episodes after 9590 s
+[2026-12-31 03:55:14] [ 9778.9 s] ACTION   238/289 episodes after 9779 s
+[2026-12-31 03:57:56] [ 9940.8 s] ACTION   252/289 episodes after 9941 s
+[2026-12-31 04:00:42] [10106.8 s] ACTION   266/289 episodes after 10107 s
+[2026-12-31 04:03:22] [10267.1 s] ACTION   280/289 episodes after 10267 s
+[2026-12-31 04:05:47] [10412.7 s] TABLE    load: 30 UAVs, 10 MHz
+[2026-12-31 04:05:47] [10412.7 s] TABLE    metric                             quality  weighted  worst_uav   vmaf  stall   delay  bitrate   bler    gap  jain
+[2026-12-31 04:05:47] [10412.7 s] TABLE    model                                                                                                             
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Base paper                           51.47     51.58       0.40  33.33   8.64  431.24    21.81  14.40  74.66  0.94
+[2026-12-31 04:05:47] [10412.7 s] TABLE    base rule, best exponent per case    52.27     52.37       0.32  35.33   9.49  454.47    23.24  13.85  66.78  0.93
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Max-weight                           41.88     41.86       1.20  24.45   0.18  205.38    13.45  23.37  80.32  0.99
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Round robin                          57.41     57.42       1.22  31.57   2.94  275.87    21.60  10.97  14.13  0.99
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Deadline first                       39.65     39.66       1.23  19.74  18.27  552.48    14.01  15.35  45.06  0.99
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Proportional fair                    53.48     53.48       1.46  30.72   0.25  207.09    22.09  16.85  51.64  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Proportional fair + tools            59.52     59.52       1.55  42.99   0.99  225.16    26.12  10.90  26.47  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Max-weight + tools                   60.10     60.10       1.43  41.62   0.97  225.74    26.86  10.28  10.16  0.99
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Round robin + tools                  60.77     60.77       1.66  42.67   0.58  215.13    26.11  14.21  11.98  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Deadline first + tools               59.93     59.93       1.68  40.51   0.38  210.64    24.45  10.00  11.37  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    + weights                            60.04     60.88       1.58  38.15   0.84  221.52    25.08   5.64   5.67  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    joint allocation (full)              60.97     61.87       1.65  42.59   0.55  214.18    26.89   5.68   5.18  1.00
+[2026-12-31 04:05:47] [10412.7 s] SUCCESS  30 UAVs, 10 MHz: higher quality than the base paper: 51.47 -> 60.97, difference +9.50 +- 0.41
+[2026-12-31 04:05:47] [10412.7 s] SUCCESS  30 UAVs, 10 MHz: no more block errors than the base paper: 14.4 % -> 5.7 %
+[2026-12-31 04:05:47] [10412.7 s] SUCCESS  30 UAVs, 10 MHz: no more stalls than the base paper: 8.64 % -> 0.55 %
+[2026-12-31 04:05:47] [10412.7 s] TABLE    load: 20 UAVs, 10 MHz
+[2026-12-31 04:05:47] [10412.7 s] TABLE    metric                             quality  weighted  worst_uav   vmaf  stall   delay  bitrate   bler    gap  jain
+[2026-12-31 04:05:47] [10412.7 s] TABLE    model                                                                                                             
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Base paper                           39.69     39.70       0.89  48.91   4.29  320.97    22.96  14.25  57.66  0.96
+[2026-12-31 04:05:47] [10412.7 s] TABLE    base rule, best exponent per case    39.96     39.98       0.85  49.79   4.63  330.71    23.77  13.93  53.56  0.96
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Max-weight                           29.52     29.51       1.24  29.01   0.14  203.63    12.11  26.00  80.81  0.97
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Round robin                          42.21     42.24       1.42  52.04   2.87  276.87    23.35  11.12  13.09  0.99
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Deadline first                       25.43     25.44       1.13  31.85  12.93  480.99    12.80  16.68  58.33  0.99
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Proportional fair                    39.81     39.81       1.73  51.01   0.18  204.56    22.23  17.34  42.85  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Proportional fair + tools            42.91     42.92       1.78  55.99   0.83  222.70    25.66  11.56  24.73  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Max-weight + tools                   43.23     43.27       1.57  54.04   0.82  225.85    27.05  10.53  10.11  0.99
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Round robin + tools                  43.95     43.94       1.92  56.83   0.30  208.84    26.04  15.02  11.47  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Deadline first + tools               43.24     43.24       1.86  53.83   0.27  207.17    24.28  11.01  12.15  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    + weights                            43.33     43.91       1.78  53.90   0.83  222.17    25.02   5.71   5.17  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    joint allocation (full)              44.18     44.87       1.82  56.78   0.50  212.19    27.80   6.36   5.30  0.99
+[2026-12-31 04:05:47] [10412.7 s] TABLE    best fixed exponent                  40.30     40.33       1.11  48.16   2.65  276.85    24.43  14.61  49.81  0.97
+[2026-12-31 04:05:47] [10412.7 s] TABLE    + RB limit                           42.88     42.87       1.81  52.70   0.47  213.35    23.49  15.38  24.87  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    + update within the TTI              42.82     42.81       1.83  52.28   0.40  210.84    23.15  15.20  19.11  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    + safe MCS                           43.57     43.56       1.87  55.54   0.44  211.04    25.21  12.53  17.06  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    + forecast                           43.71     43.71       1.75  56.31   1.01  229.63    26.09  10.11  16.04  0.99
+[2026-12-31 04:05:47] [10412.7 s] TABLE    + price                              43.45     43.46       1.80  55.30   0.80  221.26    24.95   5.91   5.27  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    previous version                     44.31     45.00       1.86  57.12   0.36  208.78    28.07   8.91   7.21  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    full without safe MCS                43.99     44.72       1.73  56.95   0.84  221.58    27.44  13.44  11.78  0.99
+[2026-12-31 04:05:47] [10412.7 s] TABLE    full without forecast                43.80     44.54       1.83  55.69   0.25  206.39    26.41   6.76   4.58  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    full without price                   44.22     44.93       1.79  57.18   0.87  222.89    28.30  15.20  35.97  0.99
+[2026-12-31 04:05:47] [10412.7 s] TABLE    full without weights                 44.36     44.44       1.74  58.42   0.77  218.72    28.25   4.60   4.04  0.99
+[2026-12-31 04:05:47] [10412.7 s] TABLE    fast mode                            44.08     44.84       1.73  56.90   0.70  217.49    27.75   6.25   5.35  0.99
+[2026-12-31 04:05:47] [10412.7 s] SUCCESS  20 UAVs, 10 MHz: higher quality than the base paper: 39.69 -> 44.18, difference +4.49 +- 0.24
+[2026-12-31 04:05:47] [10412.7 s] SUCCESS  20 UAVs, 10 MHz: no more block errors than the base paper: 14.2 % -> 6.4 %
+[2026-12-31 04:05:47] [10412.7 s] SUCCESS  20 UAVs, 10 MHz: no more stalls than the base paper: 4.29 % -> 0.50 %
+[2026-12-31 04:05:47] [10412.7 s] TABLE    load: 20 UAVs, 5 MHz
+[2026-12-31 04:05:47] [10412.7 s] TABLE    metric                             quality  weighted  worst_uav   vmaf  stall   delay  bitrate   bler    gap  jain
+[2026-12-31 04:05:47] [10412.7 s] TABLE    model                                                                                                             
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Base paper                           32.38     32.31       0.59  25.18   7.76  411.12    11.60  14.55  79.73  0.95
+[2026-12-31 04:05:47] [10412.7 s] TABLE    base rule, best exponent per case    32.94     32.87       0.50  26.27   9.00  447.44    12.07  13.60  71.63  0.94
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Max-weight                           30.11     30.09       1.34  22.35   0.33  207.23     8.68  20.95  78.58  0.99
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Round robin                          34.56     34.49       1.07  21.04   5.26  352.00     9.61  11.03  16.72  0.98
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Deadline first                       18.39     18.38       0.80  18.15  16.57  635.49     6.40  20.68  72.85  0.99
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Proportional fair                    31.98     31.96       1.36  21.63   0.56  215.62    10.50  16.79  58.96  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Proportional fair + tools            35.58     35.57       1.47  23.24   1.09  231.44    12.32  11.67  43.33  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Max-weight + tools                   37.00     37.02       1.50  25.00   0.83  225.14    11.98  10.86  14.26  0.99
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Round robin + tools                  37.58     37.57       1.59  23.53   0.64  219.06    12.39  14.15  13.89  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Deadline first + tools               36.99     37.00       1.62  22.62   0.47  214.09    11.51  10.03  14.67  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    + weights                            37.00     37.50       1.48  23.52   1.16  233.62    11.73   6.12   7.09  0.99
+[2026-12-31 04:05:47] [10412.7 s] TABLE    joint allocation (full)              37.69     38.13       1.58  25.16   0.80  222.33    12.56   6.85   6.96  1.00
+[2026-12-31 04:05:47] [10412.7 s] SUCCESS  20 UAVs, 5 MHz: higher quality than the base paper: 32.38 -> 37.69, difference +5.31 +- 0.19
+[2026-12-31 04:05:47] [10412.7 s] SUCCESS  20 UAVs, 5 MHz: no more block errors than the base paper: 14.6 % -> 6.8 %
+[2026-12-31 04:05:47] [10412.7 s] SUCCESS  20 UAVs, 5 MHz: no more stalls than the base paper: 7.76 % -> 0.80 %
+[2026-12-31 04:05:47] [10412.7 s] TABLE    load: 40 UAVs, 10 MHz
+[2026-12-31 04:05:47] [10412.7 s] TABLE    metric                             quality  weighted  worst_uav   vmaf  stall    delay  bitrate   bler    gap  jain
+[2026-12-31 04:05:47] [10412.7 s] TABLE    model                                                                                                              
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Base paper                           59.45     59.39       0.14  25.22  14.98   610.08    21.74  14.47  79.26  0.90
+[2026-12-31 04:05:47] [10412.7 s] TABLE    base rule, best exponent per case    61.24     61.13       0.13  27.31  15.44   623.07    23.79  13.98  71.42  0.88
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Max-weight                           55.93     55.89       1.18  22.74   0.16   203.88    15.84  21.36  79.16  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Round robin                          70.17     70.09       0.84  21.64   4.54   324.40    20.10  10.97  15.79  0.98
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Deadline first                       33.24     33.24       0.73  13.81  37.83  1099.16    10.65  19.30  68.40  0.99
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Proportional fair                    64.96     64.95       1.27  22.00   0.39   211.11    21.82  17.15  58.30  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Proportional fair + tools            72.70     72.65       1.34  24.80   0.99   229.21    25.89  11.34  41.38  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Max-weight + tools                   74.85     74.74       1.28  26.31   0.83   226.98    25.31  10.88  12.02  0.99
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Round robin + tools                  75.91     75.85       1.44  24.29   0.64   220.18    25.79  14.47  13.32  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Deadline first + tools               74.89     74.84       1.50  23.45   0.51   215.95    24.21   9.45   9.98  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    + weights                            74.81     75.87       1.33  25.63   1.02   230.18    24.53   5.84   6.42  0.99
+[2026-12-31 04:05:47] [10412.7 s] TABLE    joint allocation (full)              76.18     77.14       1.46  28.19   0.75   221.31    26.28   6.16   6.09  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    best fixed exponent                  65.36     65.26       0.42  27.30   9.89   467.02    24.04  14.56  71.37  0.94
+[2026-12-31 04:05:47] [10412.7 s] TABLE    + RB limit                           73.09     73.01       1.22  23.32   1.19   236.21    22.57  14.36  42.98  0.99
+[2026-12-31 04:05:47] [10412.7 s] TABLE    + update within the TTI              72.67     72.61       1.39  22.28   0.93   227.04    21.49  14.39  32.76  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    + safe MCS                           75.37     75.31       1.46  24.65   0.72   221.67    25.12  11.76  32.18  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    + forecast                           75.72     75.63       1.24  25.77   1.30   238.41    26.11   9.77  30.90  0.99
+[2026-12-31 04:05:47] [10412.7 s] TABLE    + price                              75.08     75.01       1.38  23.21   0.89   226.47    24.53   6.01   6.59  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    previous version                     76.64     77.66       1.51  29.08   0.66   218.96    27.00   8.78   8.56  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    full without safe MCS                75.87     76.90       1.49  24.15   0.87   220.39    25.52  11.83  13.54  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    full without forecast                75.38     76.40       1.63  23.53   0.32   205.67    24.56   6.41   5.42  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    full without price                   76.78     78.04       1.39  30.54   1.11   231.39    27.95  14.96  59.46  0.99
+[2026-12-31 04:05:47] [10412.7 s] TABLE    full without weights                 76.05     76.07       1.55  24.21   0.82   220.71    25.66   3.48   3.67  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    fast mode                            76.02     77.14       1.48  25.73   0.88   219.77    25.78   5.90   6.02  1.00
+[2026-12-31 04:05:47] [10412.7 s] SUCCESS  40 UAVs, 10 MHz: higher quality than the base paper: 59.45 -> 76.18, difference +16.73 +- 0.58
+[2026-12-31 04:05:47] [10412.7 s] SUCCESS  40 UAVs, 10 MHz: no more block errors than the base paper: 14.5 % -> 6.2 %
+[2026-12-31 04:05:47] [10412.7 s] SUCCESS  40 UAVs, 10 MHz: no more stalls than the base paper: 14.98 % -> 0.75 %
+[2026-12-31 04:05:47] [10412.7 s] TABLE    condition: RB groups of 4
+[2026-12-31 04:05:47] [10412.7 s] TABLE    metric                   quality  weighted  worst_uav   vmaf  stall   delay  bitrate   bler    gap  jain
+[2026-12-31 04:05:47] [10412.7 s] TABLE    model                                                                                                   
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Base paper                 36.52     36.30       0.38  46.72   7.81  410.16    21.57  15.51  80.18  0.92
+[2026-12-31 04:05:47] [10412.7 s] TABLE    + weights                  42.97     43.50       1.78  52.60   0.98  219.67    24.18   8.52  42.83  1.00
+[2026-12-31 04:05:47] [10412.7 s] TABLE    joint allocation (full)    43.67     44.21       1.61  56.20   1.25  223.56    28.07   7.93  41.54  0.99
+[2026-12-31 04:05:47] [10412.7 s] SUCCESS  RB groups of 4: higher quality than the base paper: 36.52 -> 43.67, difference +7.15 +- 0.35
+[2026-12-31 04:05:47] [10412.7 s] SUCCESS  RB groups of 4: no more block errors than the base paper: 15.5 % -> 7.9 %
+[2026-12-31 04:05:47] [10412.7 s] SUCCESS  RB groups of 4: no more stalls than the base paper: 7.81 % -> 1.25 %
+[2026-12-31 04:05:47] [10412.7 s] TABLE    condition: UAV speed 3 m/s
+[2026-12-31 04:05:47] [10412.7 s] TABLE    metric                   quality  weighted  worst_uav   vmaf  stall   delay  bitrate   bler    gap  jain
+[2026-12-31 04:05:47] [10412.7 s] TABLE    model                                                                                                   
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Base paper                 40.81     40.88       0.93  51.41   3.31  282.80    24.29  12.58  53.20  0.97
+[2026-12-31 04:05:47] [10412.7 s] TABLE    + weights                  43.56     44.19       1.79  54.76   0.43  209.99    25.48   3.93   3.59  0.99
+[2026-12-31 04:05:47] [10412.7 s] TABLE    joint allocation (full)    44.45     45.18       1.80  57.50   0.36  208.15    28.72   3.37   2.89  0.99
+[2026-12-31 04:05:47] [10412.7 s] SUCCESS  UAV speed 3 m/s: higher quality than the base paper: 40.81 -> 44.45, difference +3.64 +- 0.39
+[2026-12-31 04:05:47] [10412.7 s] SUCCESS  UAV speed 3 m/s: no more block errors than the base paper: 12.6 % -> 3.4 %
+[2026-12-31 04:05:47] [10412.7 s] SUCCESS  UAV speed 3 m/s: no more stalls than the base paper: 3.31 % -> 0.36 %
+[2026-12-31 04:05:47] [10412.7 s] TABLE    condition: UAV speed 30 m/s
+[2026-12-31 04:05:47] [10412.7 s] TABLE    metric                   quality  weighted  worst_uav   vmaf  stall   delay  bitrate   bler    gap  jain
+[2026-12-31 04:05:47] [10412.7 s] TABLE    model                                                                                                   
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Base paper                 39.28     39.23       0.97  49.67   4.53  322.69    22.58  14.49  58.61  0.97
+[2026-12-31 04:05:47] [10412.7 s] TABLE    + weights                  42.98     43.53       1.74  54.22   1.36  233.44    24.43   6.19   6.03  0.99
+[2026-12-31 04:05:47] [10412.7 s] TABLE    joint allocation (full)    43.91     44.57       1.80  57.41   1.00  223.19    27.32   7.02   6.10  0.99
+[2026-12-31 04:05:47] [10412.7 s] SUCCESS  UAV speed 30 m/s: higher quality than the base paper: 39.28 -> 43.91, difference +4.63 +- 0.32
+[2026-12-31 04:05:47] [10412.7 s] SUCCESS  UAV speed 30 m/s: no more block errors than the base paper: 14.5 % -> 7.0 %
+[2026-12-31 04:05:47] [10412.7 s] SUCCESS  UAV speed 30 m/s: no more stalls than the base paper: 4.53 % -> 1.00 %
+[2026-12-31 04:05:47] [10412.7 s] TABLE    condition: error-free channel of the base paper
+[2026-12-31 04:05:47] [10412.7 s] TABLE    metric                   quality  weighted  worst_uav   vmaf  stall  delay  bitrate  bler    gap  jain
+[2026-12-31 04:05:47] [10412.7 s] TABLE    model                                                                                                 
+[2026-12-31 04:05:47] [10412.7 s] TABLE    Base paper                 39.71     39.77       1.61  45.40    0.0  200.0    20.11   0.0  59.81  0.99
+[2026-12-31 04:05:47] [10412.7 s] TABLE    + weights                  40.57     40.87       1.71  44.19    0.0  200.0    18.98   0.0   6.65  0.99
+[2026-12-31 04:05:47] [10412.7 s] TABLE    joint allocation (full)    41.63     42.10       1.82  46.40    0.0  200.0    21.14   0.0   3.18  0.99
+[2026-12-31 04:05:47] [10412.7 s] SUCCESS  error-free channel of the base paper: higher quality than the base paper: 39.71 -> 41.63, difference +1.92 +- 0.03
+[2026-12-31 04:05:47] [10412.7 s] SUCCESS  error-free channel of the base paper: no more block errors than the base paper: 0.0 % -> 0.0 %
+[2026-12-31 04:05:47] [10412.7 s] SUCCESS  error-free channel of the base paper: no more stalls than the base paper: 0.00 % -> 0.00 %
+[2026-12-31 04:05:48] [10412.7 s] TABLE    condition: UAV positions of the base paper
+[2026-12-31 04:05:48] [10412.7 s] TABLE    metric                   quality  weighted  worst_uav   vmaf  stall   delay  bitrate   bler    gap  jain
+[2026-12-31 04:05:48] [10412.7 s] TABLE    model                                                                                                   
+[2026-12-31 04:05:48] [10412.7 s] TABLE    Base paper                 40.18     39.92       0.93  52.02   3.79  301.16    24.54  13.32  58.07  0.96
+[2026-12-31 04:05:48] [10412.7 s] TABLE    + weights                  44.12     44.64       1.85  59.22   0.69  214.37    27.04   4.65   4.26  1.00
+[2026-12-31 04:05:48] [10412.7 s] TABLE    joint allocation (full)    44.78     45.38       1.88  60.92   0.42  208.81    29.44   5.18   4.39  1.00
+[2026-12-31 04:05:48] [10412.7 s] SUCCESS  UAV positions of the base paper: higher quality than the base paper: 40.18 -> 44.78, difference +4.60 +- 0.39
+[2026-12-31 04:05:48] [10412.7 s] SUCCESS  UAV positions of the base paper: no more block errors than the base paper: 13.3 % -> 5.2 %
+[2026-12-31 04:05:48] [10412.7 s] SUCCESS  UAV positions of the base paper: no more stalls than the base paper: 3.79 % -> 0.42 %
+[2026-12-31 04:05:48] [10412.7 s] TABLE    condition: sounding every 10 ms
+[2026-12-31 04:05:48] [10412.7 s] TABLE    metric                   quality  weighted  worst_uav   vmaf  stall   delay  bitrate   bler    gap  jain
+[2026-12-31 04:05:48] [10412.7 s] TABLE    model                                                                                                   
+[2026-12-31 04:05:48] [10412.7 s] TABLE    Base paper                 39.86     40.00       0.99  49.99   4.21  321.02    23.52  14.90  54.64  0.96
+[2026-12-31 04:05:48] [10412.7 s] TABLE    + weights                  43.34     43.98       1.83  54.08   0.80  215.73    25.08   5.61   5.03  1.00
+[2026-12-31 04:05:48] [10412.7 s] TABLE    joint allocation (full)    44.18     44.91       1.86  56.85   0.55  210.33    27.80   6.34   5.11  1.00
+[2026-12-31 04:05:48] [10412.7 s] SUCCESS  sounding every 10 ms: higher quality than the base paper: 39.86 -> 44.18, difference +4.32 +- 0.47
+[2026-12-31 04:05:48] [10412.7 s] SUCCESS  sounding every 10 ms: no more block errors than the base paper: 14.9 % -> 6.3 %
+[2026-12-31 04:05:48] [10412.7 s] SUCCESS  sounding every 10 ms: no more stalls than the base paper: 4.21 % -> 0.55 %
+[2026-12-31 04:05:48] [10412.7 s] TABLE    condition: interference +5 dB
+[2026-12-31 04:05:48] [10412.7 s] TABLE    metric                   quality  weighted  worst_uav   vmaf  stall   delay  bitrate   bler    gap  jain
+[2026-12-31 04:05:48] [10412.7 s] TABLE    model                                                                                                   
+[2026-12-31 04:05:48] [10412.7 s] TABLE    Base paper                 36.25     36.46       0.55  36.91   8.46  430.80    16.88  15.09  50.94  0.94
+[2026-12-31 04:05:48] [10412.7 s] TABLE    + weights                  39.40     40.02       1.48  36.33   1.77  236.16    16.03   7.48   7.72  0.99
+[2026-12-31 04:05:48] [10412.7 s] TABLE    joint allocation (full)    40.58     41.18       1.61  42.25   1.05  218.54    18.15   7.60   6.85  0.99
+[2026-12-31 04:05:48] [10412.7 s] TABLE    previous version           40.14     40.73       1.62  40.03   1.01  218.26    17.29  22.30  17.14  0.99
+[2026-12-31 04:05:48] [10412.7 s] SUCCESS  interference +5 dB: higher quality than the base paper: 36.25 -> 40.58, difference +4.33 +- 0.29
+[2026-12-31 04:05:48] [10412.7 s] SUCCESS  interference +5 dB: no more block errors than the base paper: 15.1 % -> 7.6 %
+[2026-12-31 04:05:48] [10412.7 s] SUCCESS  interference +5 dB: no more stalls than the base paper: 8.46 % -> 1.05 %
+[2026-12-31 04:24:58] [    1.2 s] START    python 3.13.18, numpy 2.5.3, numba 0.68.1, Linux, 2 cores, 1 workers, full run
+
+====================================================================================================
+STEP 7: Figures and tables of the paper
+====================================================================================================
+[2026-12-31 04:24:59] [    1.8 s] ACTION   figure fig_reproduction written
+[2026-12-31 04:24:59] [    2.3 s] ACTION   figure fig_video written
+[2026-12-31 04:25:00] [    3.1 s] ACTION   figure fig_forecast written
+[2026-12-31 04:25:02] [    4.7 s] ACTION   figure fig_ablation written
+[2026-12-31 04:25:03] [    6.2 s] ACTION   figure fig_baselines written
+[2026-12-31 04:25:04] [    7.0 s] RESULT   tables written to paper/tab_*.tex
+[2026-12-31 04:25:04] [    7.0 s] DONE     step 7 finished in 6 s
+
+====================================================================================================
+STEP 8: Simulation: both models on the same flight
+====================================================================================================
+[2026-12-31 04:25:05] [    8.2 s] ACTION   20 UAVs, 52 RBs, 5 s, seed 7000003; 18 UAVs with line of sight
+[2026-12-31 04:25:10] [   12.7 s] TIME                 |        base paper                      |        upgraded
+[2026-12-31 04:25:10] [   12.7 s] TIME        interval | quality  Mbps  served/TTI  stalled UAVs | quality  Mbps  served/TTI  stalled UAVs
+[2026-12-31 04:25:10] [   12.7 s] TIME         0-  500 |    38.1  22.8         8.2             2 |    43.7  27.0        18.7             0
+[2026-12-31 04:25:10] [   12.7 s] TIME       500- 1000 |    38.2  23.0         8.8             3 |    43.8  26.9        18.9             0
+[2026-12-31 04:25:10] [   12.7 s] TIME      1000- 1500 |    38.3  22.1         8.2             2 |    43.8  26.9        18.9             0
+[2026-12-31 04:25:10] [   12.7 s] TIME      1500- 2000 |    38.7  22.0         8.3             1 |    44.0  27.5        19.1             0
+[2026-12-31 04:25:10] [   12.7 s] TIME      2000- 2500 |    38.1  22.1         8.4             2 |    43.7  26.6        18.9             0
+[2026-12-31 04:25:10] [   12.7 s] TIME      2500- 3000 |    38.9  23.0         8.5             2 |    44.0  27.5        18.9             0
+[2026-12-31 04:25:10] [   12.7 s] TIME      3000- 3500 |    38.4  21.8         8.5             2 |    43.5  26.0        18.6             0
+[2026-12-31 04:25:10] [   12.7 s] TIME      3500- 4000 |    37.8  21.5         8.2             3 |    43.2  25.3        18.3             1
+[2026-12-31 04:25:10] [   12.7 s] TIME      4000- 4500 |    38.7  22.5         9.1             3 |    43.3  25.5        18.4             1
+[2026-12-31 04:25:10] [   12.7 s] TIME      4500- 5000 |    39.4  23.6         9.1             3 |    43.6  26.5        18.5             1
+[2026-12-31 04:25:10] [   12.7 s] RESULT   video quality: base paper 38.48, upgraded 43.68
+[2026-12-31 04:25:10] [   12.7 s] RESULT   delivered Mbps: base paper 22.42, upgraded 26.56
+[2026-12-31 04:25:10] [   12.7 s] RESULT   block errors %: base paper 15.61, upgraded 8.02
+[2026-12-31 04:25:10] [   12.7 s] RESULT   TTIs without delivery %: base paper 57.41, upgraded 6.30
+[2026-12-31 04:25:10] [   12.7 s] RESULT   stalled playback %: base paper 7.34, upgraded 0.57
+[2026-12-31 04:25:10] [   12.7 s] RESULT   played VMAF: base paper 53.80, upgraded 61.93
+[2026-12-31 04:25:10] [   12.7 s] RESULT   replay written to /home/claude/w/proj/uav_access/results/simulation.html (open it in a browser)
+[2026-12-31 04:25:10] [   12.7 s] DONE     step 8 finished in 6 s
+
+====================================================================================================
+STEP 9: Computation time on this computer
+====================================================================================================
+[2026-12-31 04:25:10] [   13.2 s] RESULT   20 UAVs, 52 RBs, full mode: median 0.89 ms, 99th percentile 0.99 ms
+[2026-12-31 04:25:10] [   13.4 s] RESULT   20 UAVs, 52 RBs, fast mode: median 0.55 ms, 99th percentile 1.01 ms
+[2026-12-31 04:25:11] [   14.3 s] RESULT   40 UAVs, 52 RBs, full mode: median 1.70 ms, 99th percentile 2.08 ms
+[2026-12-31 04:25:12] [   14.8 s] RESULT   40 UAVs, 52 RBs, fast mode: median 1.39 ms, 99th percentile 2.11 ms
+[2026-12-31 04:25:13] [   15.7 s] RESULT   20 UAVs, 106 RBs, full mode: median 1.76 ms, 99th percentile 2.27 ms
+[2026-12-31 04:25:13] [   16.2 s] RESULT   20 UAVs, 106 RBs, fast mode: median 1.32 ms, 99th percentile 1.79 ms
+[2026-12-31 04:25:13] [   16.2 s] SUCCESS  full mode decides within 1 ms (20 UAVs, 52 RBs, median): 0.89 ms
+[2026-12-31 04:25:13] [   16.2 s] SUCCESS  full mode decides within 1 ms in 99 % of the TTIs: 0.99 ms
+[2026-12-31 04:25:13] [   16.2 s] DONE     step 9 finished in 3 s
+
+====================================================================================================
+STEP 10: Summary
+====================================================================================================
+[2026-12-31 04:25:13] [   16.2 s] RESULT   checks and history lines in this run: 2 succeeded, 0 failed
+[2026-12-31 04:25:13] [   16.2 s] WHY      20 UAVs, 10 MHz: quality 39.7 -> 44.2. A tuned exponent and the RB limit give 71 % of this gain, all tools on the per-RB rule 81 %
+[2026-12-31 04:25:13] [   16.2 s] WHY      20 UAVs, 10 MHz: block errors 15.4 % at that point, 6.4 % with the full model; UAV-TTIs without data 25 % -> 5 %
+[2026-12-31 04:25:13] [   16.2 s] WHY      40 UAVs, 10 MHz: quality 59.4 -> 76.2. A tuned exponent and the RB limit give 82 % of this gain, all tools on the per-RB rule 92 %
+[2026-12-31 04:25:13] [   16.2 s] WHY      40 UAVs, 10 MHz: block errors 14.4 % at that point, 6.2 % with the full model; UAV-TTIs without data 43 % -> 6 %
+[2026-12-31 04:25:13] [   16.2 s] NEXT     measured channels, own UAV footage (measure_video.py), a C++ or GPU version for 40 UAVs, several cells
+[2026-12-31 04:25:13] [   16.2 s] DONE     step 10 finished in 0 s
+[2026-12-31 04:25:13] [   16.2 s] END      finished; all FAILED checks of this run are in the log
+
+====================================================================================================
+STEP 7: Figures and tables of the paper
+====================================================================================================
+[2026-12-31 04:25:15] [    1.2 s] ACTION   figure fig_reproduction written
+[2026-12-31 04:25:16] [    1.7 s] ACTION   figure fig_video written
+[2026-12-31 04:25:17] [    2.5 s] ACTION   figure fig_forecast written
+[2026-12-31 04:25:19] [    4.6 s] ACTION   figure fig_ablation written
+[2026-12-31 04:25:20] [    6.0 s] ACTION   figure fig_baselines written
+[2026-12-31 04:25:21] [    6.9 s] RESULT   tables written to paper/tab_*.tex

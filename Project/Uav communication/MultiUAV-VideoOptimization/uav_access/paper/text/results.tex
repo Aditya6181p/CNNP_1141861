@@ -1,0 +1,88 @@
+\section{Results}\label{sec:results}
+\subsection{Comparison With the Reference Scheduler}
+Table~\ref{tab:main} compares the proposed scheduler with the reference. Total quality rises by [[20|full|quality|rel|1]]\% with 20 UAVs, [[30|full|quality|rel|1]]\% with 30 and [[40|full|quality|rel|1]]\% with 40, and by [[5|full|quality|rel|1]]\% on 5~MHz. Stalls fall from [[20|ref|stall|mean|1]]\% to [[20|full|stall|mean|1]]\% of the time with 20 UAVs and from [[40|ref|stall|mean|1]]\% to [[40|full|stall|mean|1]]\% with 40. The block error rate (BLER) falls to less than half in every case.
+
+\begin{table*}[t]\caption{Reference scheduler \cite{mao} (Ref.) and proposed scheduler (Prop.): means over 40 placements and five training runs. CI is the half-width of the 95\% confidence interval of the paired difference.}\label{tab:main}\centering\footnotesize
+\begin{tabular}{@{}lrrrrrrrrrrrr@{}}\toprule
+ & \multicolumn{3}{c}{20 UAVs, 10 MHz} & \multicolumn{3}{c}{30 UAVs, 10 MHz} & \multicolumn{3}{c}{40 UAVs, 10 MHz} & \multicolumn{3}{c}{20 UAVs, 5 MHz}\\
+ & Ref. & Prop. & CI & Ref. & Prop. & CI & Ref. & Prop. & CI & Ref. & Prop. & CI\\\midrule
+\input{tab_main}
+\\\bottomrule\end{tabular}\end{table*}
+
+The row on UAV-TTIs without data shows the cause. In each TTI the reference rule leaves [[20|ref|gap|mean|0]]\% to [[5|ref|gap|mean|0]]\% of the UAVs without data, because the UAV with the largest weight wins most RBs. The proposed scheduler serves more than 90\% of them.
+
+The gain in VMAF is less uniform. It is [[20|full|vmaf|diff|1]] with 20 UAVs and [[30|full|vmaf|diff|1]] with 30, but only [[40|full|vmaf|diff|1]] with 40, and on 5~MHz there is no measurable change (CI $\pm$[[5|full|vmaf|half|1]]). There the bitrate per UAV is so low that spreading it evenly leaves no UAV with good video, whereas the reference serves a few UAVs well and lets others freeze. The logarithmic quality model does not show this effect.
+
+\textbf{How strong is the reference?} A fixed exponent can beat the DQN on this channel. With the exponent and the floor of the average bitrate tuned like all other variants, the rule of \cite{mao} reaches a quality of [[20|exp|quality|mean|1]] with 20 UAVs and [[40|exp|quality|mean|1]] with 40, against [[20|ref|quality|mean|1]] and [[40|ref|quality|mean|1]] for the DQN. Part of the gain with 40 UAVs is thus due to the setting of the reference and not to a new part. Against this stronger version the proposed scheduler gains [[20|full|quality|relexp|1]]\% and [[40|full|quality|relexp|1]]\%.
+
+The proposed scheduler hardly depends on the training run: the standard deviation of quality over the five runs is at most [[max|full|quality|maxsd|2]]. For the DQN it reaches [[max|ref|quality|maxsd|2]].
+
+\subsection{Where the Gain Comes From}\label{sec:abl}
+Fig.~\ref{fig:ablation} and Table~\ref{tab:ladder} start from the reference and add one part at a time. Each step keeps all earlier parts. The per-RB rule of \cite{mao} is kept until the last step, which replaces it by the joint choice.
+
+\begin{figure*}[t]\centering\includegraphics[width=.98\textwidth]{figures/fig_ablation.pdf}
+\caption{Ablation by adding parts. Every step contains all steps above it and is tuned separately. Error bars: 95\% CI of the difference to the reference.}\label{fig:ablation}\end{figure*}
+\begin{table*}[t]\caption{Ablation by adding parts, 40 placements. ``Difference'' is the quality difference to the reference with its 95\% CI.}\label{tab:ladder}\centering\scriptsize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrrrrrrrr@{}}\toprule
+ & \multicolumn{5}{c}{20 UAVs, 10 MHz} & \multicolumn{5}{c}{40 UAVs, 10 MHz}\\
+ & Quality & Difference & Stall (\%) & BLER (\%) & No data (\%) & Quality & Difference & Stall (\%) & BLER (\%) & No data (\%)\\\midrule
+\input{tab_ladder}
+\\\bottomrule\end{tabular}\end{table*}
+
+\textbf{Tuning and the RB limit give most of the quality gain.} The tuned fixed exponent gives [[20|exp|quality|share|0]]\% of the total gain with 20 UAVs and [[40|exp|quality|share|0]]\% with 40. Limiting the RBs of each UAV then raises quality from [[20|exp|quality|mean|1]] to [[20|lim|quality|mean|1]] and from [[40|exp|quality|mean|1]] to [[40|lim|quality|mean|1]]. Together the two steps give [[20|lim|quality|share|0]]\% and [[40|lim|quality|share|0]]\% of the total gain, and nearly all of the reduction in stalls. The limit needs no learning and no forecast. It corrects the weakness described in Section~\ref{sec:problem}. It leaves BLER at [[20|lim|bler|mean|1]]\% and [[40|lim|bler|mean|1]]\%, however, and [[20|lim|gap|mean|0]]\% and [[40|lim|gap|mean|0]]\% of the UAV-TTIs without data. Updating the averages within the TTI reduces the UAV-TTIs without data but does not raise quality.
+
+\textbf{Safe MCS and forecast improve reliability.} The safe MCS adds [[20|mcs-upd|quality|step|1]] and [[40|mcs-upd|quality|step|1]] in quality and lowers BLER. The forecast lowers BLER further, to [[20|fc|bler|mean|1]]\% and [[40|fc|bler|mean|1]]\%. Its effect on quality is small, [[20|fc-mcs|quality|step|1]] and [[40|fc-mcs|quality|step|1]], and stalls rise from [[20|mcs|stall|mean|1]]\% to [[20|fc|stall|mean|1]]\% with 20 UAVs, because the scheduler now recognizes weak links and spends less on them.
+
+\textbf{The price removes gaps and costs quality.} The outage price cuts the share of UAV-TTIs without data to [[20|price|gap|mean|1]]\% and [[40|price|gap|mean|1]]\% and BLER to [[20|price|bler|mean|1]]\% and [[40|price|bler|mean|1]]\%. Quality falls by [[20|price-fc|quality|absstep|1]] and [[40|price-fc|quality|absstep|1]], since RBs go to weaker UAVs.
+
+\textbf{The joint choice is a refinement.} With all other parts in place, replacing the per-RB rule by the joint choice adds [[20|w|quality|adv|2]] ($\pm$[[20|w|quality|advh|2]]) in quality with 20 UAVs and [[40|w|quality|adv|2]] ($\pm$[[40|w|quality|advh|2]]) with 40. It also delivers [[20|w|bitrate|adv|1]] and [[40|w|bitrate|adv|1]]~Mbps more. The gain is consistent but amounts to only [[20|w|quality|restshare|0]]\% and [[40|w|quality|restshare|0]]\% of the total.
+
+Table~\ref{tab:removal} removes parts from the full scheduler instead. No single part is decisive for quality, since the others compensate after tuning. Without the forecast, quality falls by [[20|nofc|quality|adv|2]], while BLER hardly changes. The price can thus take over most of the forecast's effect on BLER. The safe MCS has no such substitute: without it, BLER doubles. The mission weights raise mission-weighted quality by [[20|now|weighted|adv|2]] at a cost of [[20|now|quality|negadv|2]] in plain quality.
+
+\begin{table}[t]\caption{Parts removed from the proposed scheduler, each variant tuned again. Differences to the full scheduler (first row) with 95\% CI; 20 UAVs, 10 MHz, 20 placements.}\label{tab:removal}\centering\scriptsize\setlength{\tabcolsep}{1.5pt}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+ & Quality & Weighted & Stall (\%) & BLER (\%)\\\midrule
+\input{tab_removal}
+\\\bottomrule\end{tabular}\end{table}
+
+\textbf{Two ways to operate the scheduler.} The price selects between them. Without it, quality with 40 UAVs rises from [[40|full|quality|mean|1]] to [[40|noprice|quality|mean|1]] and VMAF from [[40|full|vmaf|mean|1]] to [[40|noprice|vmaf|mean|1]], but BLER grows from [[40|full|bler|mean|1]]\% to [[40|noprice|bler|mean|1]]\% and the share of UAV-TTIs without data from [[40|full|gap|mean|0]]\% to [[40|noprice|gap|mean|0]]\%. Gaps of a few milliseconds are hidden by the playback buffer. A zero price is therefore the better choice for pure viewing under heavy load. A positive price suits uses with a tight delay budget, and cells where retransmissions are costly. All other results use the price that was selected by the objective fixed before tuning.
+
+\subsection{Comparison With Other Schedulers}
+Table~\ref{tab:baselines} and Fig.~\ref{fig:baselines} show the other schedulers. As published, round robin is the strongest of them, and on the aerial channel it beats the reference in quality in all four load cases. PF has the fewest stalls apart from max-weight. Max-weight avoids stalls almost completely, but only by driving all UAVs to a low bitrate. Deadline first breaks down, because the UAVs with the oldest video are those with the weakest links and they absorb the band. SMEC \cite{smec} was designed for requests that the cell can serve in time. In our cases the cell is overloaded, so this result says little about its intended use.
+
+\begin{table*}[t]\caption{Other schedulers, as published and with our basic tools (RB limit, updates within the TTI, safe MCS, forecast)}\label{tab:baselines}\centering\footnotesize
+\begin{tabular}{@{}lrrrrrrrrrrrr@{}}\toprule
+ & \multicolumn{3}{c}{20 UAVs, 10 MHz} & \multicolumn{3}{c}{30 UAVs, 10 MHz} & \multicolumn{3}{c}{40 UAVs, 10 MHz} & \multicolumn{3}{c}{20 UAVs, 5 MHz}\\
+ & Quality & VMAF & Stall & Quality & VMAF & Stall & Quality & VMAF & Stall & Quality & VMAF & Stall\\\midrule
+\input{tab_baselines}
+\\\bottomrule\end{tabular}\end{table*}
+\begin{figure*}[t]\centering\includegraphics[width=.98\textwidth]{figures/fig_baselines.pdf}
+\caption{Schedulers with our basic tools, the reference, and the proposed scheduler. Error bars: 95\% CI of the difference to the reference.}\label{fig:baselines}\end{figure*}
+
+With the basic tools all four come close to each other. This supports the finding of the ablation: once the band is spread and the MCS is chosen with care, the rule that ranks the UAVs matters less. Round robin with tools is the strongest in quality. The proposed scheduler exceeds it by [[20|rrt|quality|adv|2]] ($\pm$[[20|rrt|quality|advh|2]]), [[30|rrt|quality|adv|2]] ($\pm$[[30|rrt|quality|advh|2]]), [[40|rrt|quality|adv|2]] ($\pm$[[40|rrt|quality|advh|2]]) and [[5|rrt|quality|adv|2]] ($\pm$[[5|rrt|quality|advh|2]]) in the four load cases. The larger differences are in reliability and in priorities. BLER is [[20|full|bler|mean|1]]\% against [[20|rrt|bler|mean|1]]\% with 20 UAVs and [[40|full|bler|mean|1]]\% against [[40|rrt|bler|mean|1]]\% with 40, and mission-weighted quality is higher by [[20|rrt|weighted|adv|1]] and [[40|rrt|weighted|adv|1]]. The lower BLER is due to the outage price, which the other schedulers do not have: without the price, the proposed scheduler has a BLER of [[20|noprice|bler|mean|1]]\% and [[40|noprice|bler|mean|1]]\% as well. VMAF is equal with 20 and 30 UAVs, and higher by [[40|rrt|vmaf|adv|1]] with 40 UAVs and by [[5|rrt|vmaf|adv|1]] on 5~MHz. Stalls are slightly higher with the proposed scheduler, [[20|full|stall|mean|2]]\% against [[20|rrt|stall|mean|2]]\% with 20 UAVs. Where simplicity counts more than BLER and priorities, round robin with the forecast and the safe MCS is a good choice.
+
+\subsection{Changed Conditions and Interference}\label{sec:cond}
+Table~\ref{tab:conditions} changes one condition at a time. Quality is higher than that of the reference in all seven cases. The gain is smallest on the error-free channel for which the reference was designed: [[c:free|full|quality|rel|1]]\%, with a VMAF gain of [[c:free|full|vmaf|diff|1]] ($\pm$[[c:free|full|vmaf|half|1]]). Most of the proposed parts deal with errors, and there are none.
+
+\begin{table*}[t]\caption{Changed conditions without retraining or tuning; 20 UAVs, 10 MHz, 20 placements, five training runs. Differences with 95\% CI.}\label{tab:conditions}\centering\footnotesize
+\begin{tabular}{@{}lrrrrrrr@{}}\toprule
+ & \multicolumn{2}{c}{Quality} & \multicolumn{3}{c}{Proposed minus reference} & \multicolumn{2}{c}{BLER (\%)}\\
+ & Ref. & Prop. & Quality & VMAF & Stall (\%) & Ref. & Prop.\\\midrule
+\input{tab_conditions}
+\\\bottomrule\end{tabular}\end{table*}
+
+\textbf{Stronger interference.} A forecast trained at one interference level (5~dB over noise) failed here. With interference 5~dB stronger, the scheduler built on it had a BLER of [[c:int|old|bler|mean|1]]\%, above the [[c:int|ref|bler|mean|1]]\% of the reference. Trained at levels from 2 to 12~dB and tuned with one such case, the scheduler reaches [[c:int|full|bler|mean|1]]\%, and quality rises from [[c:int|old|quality|mean|1]] to [[c:int|full|quality|mean|1]]. On the standard channel the same change lowers BLER from [[20|old|bler|mean|1]]\% to [[20|full|bler|mean|1]]\% and costs [[20|old|quality|negadv|2]] in quality with 20 UAVs and [[40|old|quality|negadv|2]] with 40. Fig.~\ref{fig:forecast}(a) shows the forecast error by interference level, and Fig.~\ref{fig:forecast}(b) that predicted and actual error rates agree. We also tested a reliability floor that forbids blocks below a minimum success probability. The search did not select it for the proposed scheduler.
+
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{figures/fig_forecast.pdf}
+\caption{Forecast. (a) Error by interference level, on test channels. (b) Predicted and actual BLER on validation channels, five training runs.}\label{fig:forecast}\end{figure}
+
+\subsection{Computing Time}
+Table~\ref{tab:time} lists the decision time of our Python implementation with compiled kernels. The median is below the TTI of 1~ms for 20 UAVs on 10~MHz, and above it for 40 UAVs and for 20~MHz. We therefore do not claim real-time operation for the larger cases. Leaving out the swap pass costs [[20|fast|quality|adv|2]] in quality with 20 UAVs.
+
+\begin{table}[t]\caption{Decision time per TTI on one 2.1 GHz server core (ms)}\label{tab:time}\centering\footnotesize
+\begin{tabular}{@{}lrrrr@{}}\toprule
+ & \multicolumn{2}{c}{Full} & \multicolumn{2}{c}{Without swap pass}\\
+ & Median & 99th perc. & Median & 99th perc.\\\midrule
+\input{tab_time}
+\\\bottomrule\end{tabular}\end{table}
+

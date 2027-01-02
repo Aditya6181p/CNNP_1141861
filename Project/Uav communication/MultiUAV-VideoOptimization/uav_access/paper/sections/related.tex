@@ -1,0 +1,23 @@
+\section{Related Work}\label{sec:related}
+Table~\ref{tab:related} compares the closest work.
+
+\textbf{Video from UAVs.} For several UAVs that send video at once, encoding rates have been chosen by a potential game \cite{he}, and power, trajectory and a semantic bitrate by reinforcement learning \cite{chen}. Utility-driven learning has been applied to UAV-aided edge networks \cite{miao}. Bitrate selection for a single UAV stream has been learned from flight-sensor data \cite{saabr}. Mao \emph{et al.} \cite{mao} combine a DQN that picks one fairness exponent with closed-form rules for RBs, MCS and bitrate. We use their scheduler as the reference because it is recent, addresses the same problem, and is described in enough detail to be reproduced.
+
+\textbf{Uplink schedulers for 5G.} SMEC \cite{smec} serves the uplink request with the least remaining time budget first and was tested on a private 5G testbed. Melo \emph{et al.} \cite{melo} schedule UAV uplinks by operational risk with a max-weight policy. Learned schedulers for the medium-access layer are studied in \cite{leasch,kela}, and joint MCS and RB selection by reinforcement learning in \cite{ye}. These works take the channel report as given.
+
+\textbf{Outdated channel knowledge.} Link adaptation under feedback delay has been improved with neural networks that use the report history \cite{pellaco}, and predictors for 5G link adaptation are compared in \cite{diaz}. Recurrent networks have been applied to channel quality prediction for UAV control links \cite{bartoli}. Gao \emph{et al.} \cite{gao} choose the order of devices and their MCS under outdated reports, one device per slot. These methods predict one value per link. A scheduler that divides the band also has to know which RB is better for which UAV, and how far each prediction can be trusted.
+
+To our knowledge, none of the works in Table~\ref{tab:related} combines a per-RB forecast with its uncertainty, a decision based on the bitrate that is expected to arrive, and an evaluation of the video that is actually played. The individual tools, such as RB limits or iterative updates of the average rate, are known. Section~\ref{sec:abl} therefore measures how much each of them contributes.
+
+\begin{table*}[t]\caption{Closest related work. A dash means that the paper does not address the point.}\label{tab:related}\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{25mm}>{\raggedright\arraybackslash}p{21mm}>{\raggedright\arraybackslash}p{33mm}>{\raggedright\arraybackslash}p{26mm}>{\raggedright\arraybackslash}p{20mm}>{\raggedright\arraybackslash}p{23mm}>{\raggedright\arraybackslash}p{15mm}@{}}\toprule
+Work & Link & Decision & Channel knowledge & Block errors & Video metric & Evaluation\\\midrule
+Mao \emph{et al.} \cite{mao}, 2026 & Uplink, multi-UAV & Exponent (DQN), RBs, MCS, bitrate & Current and error-free & -- & Logarithmic quality & Simulation\\
+He \emph{et al.} \cite{he}, 2019 & Uplink, multi-UAV & Encoding rate, by a distributed game & Current & -- & Quality model & Simulation\\
+Chen \emph{et al.} \cite{chen}, 2025 & Uplink, multi-UAV & Power, trajectory, semantic bitrate & Current & Packet loss & Perceptual quality, stalls & Simulation\\
+Melo \emph{et al.} \cite{melo}, 2026 & Uplink, multi-UAV & UAVs served per slot & Current & Fixed success rate & Frame age & Simulation\\
+Zhang and Kim \cite{smec}, 2026 & Uplink, 5G edge & Order of requests by deadline & Current & In the testbed & Latency target & Testbed\\
+D\'iaz-Ruiz \emph{et al.} \cite{diaz}, 2025 & Downlink, one user & MCS & Predicted, one value & Error target & -- & Simulation\\
+Gao \emph{et al.} \cite{gao}, 2025 & Downlink, one device per slot & Device order, MCS & Outdated & Yes & -- & Simulation\\
+This work & Uplink, multi-UAV & RBs, MCS, bitrate & Predicted per RB, with uncertainty & Yes, with retransmission & Quality, VMAF, stalls & Simulation\\\bottomrule
+\end{tabular}\end{table*}

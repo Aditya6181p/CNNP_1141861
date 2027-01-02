@@ -1,0 +1,129 @@
+clip,view,target_mbps,measured_mbps,vmaf
+Songdo traffic,whole scene,0.33,0.333,24.05
+Songdo traffic,whole scene,0.66,0.673,49.36
+Songdo traffic,whole scene,0.99,1.009,62.87
+Songdo traffic,whole scene,1.65,1.694,77.31
+Songdo traffic,whole scene,2.64,2.724,86.56
+Songdo traffic,whole scene,3.96,4.1,91.87
+Songdo traffic,whole scene,5.94,6.168,94.94
+Songdo traffic,whole scene,9.9,10.33,97.02
+Songdo traffic,top left,0.33,0.312,44.59
+Songdo traffic,top left,0.66,0.65,65.49
+Songdo traffic,top left,0.99,0.984,77.35
+Songdo traffic,top left,1.65,1.658,86.31
+Songdo traffic,top left,2.64,2.636,91.38
+Songdo traffic,top left,3.96,4.002,93.81
+Songdo traffic,top left,5.94,6.102,95.31
+Songdo traffic,top left,9.9,10.344,96.37
+Songdo traffic,centre,0.33,0.327,36.73
+Songdo traffic,centre,0.66,0.659,64.77
+Songdo traffic,centre,0.99,0.973,77.19
+Songdo traffic,centre,1.65,1.631,87.62
+Songdo traffic,centre,2.64,2.635,93.17
+Songdo traffic,centre,3.96,3.993,96.01
+Songdo traffic,centre,5.94,6.061,97.61
+Songdo traffic,centre,9.9,10.275,98.55
+Songdo traffic,bottom right,0.33,0.319,39.97
+Songdo traffic,bottom right,0.66,0.622,70.27
+Songdo traffic,bottom right,0.99,0.943,82.0
+Songdo traffic,bottom right,1.65,1.621,91.13
+Songdo traffic,bottom right,2.64,2.671,95.63
+Songdo traffic,bottom right,3.96,4.07,97.89
+Songdo traffic,bottom right,5.94,6.19,99.3
+Songdo traffic,bottom right,9.9,10.459,100.0
+street crossing,whole scene,0.33,0.352,21.18
+street crossing,whole scene,0.66,0.658,52.81
+street crossing,whole scene,0.99,0.991,69.5
+street crossing,whole scene,1.65,1.697,84.18
+street crossing,whole scene,2.64,2.743,92.6
+street crossing,whole scene,3.96,4.145,97.77
+street crossing,whole scene,5.94,6.239,100.0
+street crossing,whole scene,9.9,10.419,100.0
+street crossing,top left,0.33,0.345,27.31
+street crossing,top left,0.66,0.655,71.43
+street crossing,top left,0.99,1.001,85.09
+street crossing,top left,1.65,1.71,94.91
+street crossing,top left,2.64,2.749,100.0
+street crossing,top left,3.96,4.153,100.0
+street crossing,top left,5.94,6.229,100.0
+street crossing,top left,9.9,10.298,100.0
+street crossing,centre,0.33,0.329,34.19
+street crossing,centre,0.66,0.667,65.69
+street crossing,centre,0.99,1.017,78.2
+street crossing,centre,1.65,1.715,88.5
+street crossing,centre,2.64,2.78,95.62
+street crossing,centre,3.96,4.185,99.85
+street crossing,centre,5.94,6.291,100.0
+street crossing,centre,9.9,10.49,100.0
+street crossing,bottom right,0.33,0.353,27.01
+street crossing,bottom right,0.66,0.672,68.53
+street crossing,bottom right,0.99,1.021,80.71
+street crossing,bottom right,1.65,1.73,89.94
+street crossing,bottom right,2.64,2.78,96.24
+street crossing,bottom right,3.96,4.173,100.0
+street crossing,bottom right,5.94,6.271,100.0
+street crossing,bottom right,9.9,10.471,100.0
+savanna,whole scene,0.33,0.349,21.02
+savanna,whole scene,0.66,0.692,50.44
+savanna,whole scene,0.99,1.038,65.91
+savanna,whole scene,1.65,1.751,78.21
+savanna,whole scene,2.64,2.857,85.61
+savanna,whole scene,3.96,4.31,89.8
+savanna,whole scene,5.94,6.497,93.06
+savanna,whole scene,9.9,10.853,96.07
+savanna,top left,0.33,0.352,18.93
+savanna,top left,0.66,0.696,51.25
+savanna,top left,0.99,1.048,66.93
+savanna,top left,1.65,1.769,80.69
+savanna,top left,2.64,2.87,89.04
+savanna,top left,3.96,4.319,94.08
+savanna,top left,5.94,6.472,97.69
+savanna,top left,9.9,10.737,100.0
+savanna,centre,0.33,0.351,22.69
+savanna,centre,0.66,0.686,52.66
+savanna,centre,0.99,1.033,67.25
+savanna,centre,1.65,1.749,80.96
+savanna,centre,2.64,2.843,89.81
+savanna,centre,3.96,4.304,95.0
+savanna,centre,5.94,6.486,98.84
+savanna,centre,9.9,10.807,100.0
+savanna,bottom right,0.33,0.36,13.99
+savanna,bottom right,0.66,0.688,41.86
+savanna,bottom right,0.99,1.04,57.13
+savanna,bottom right,1.65,1.756,72.25
+savanna,bottom right,2.64,2.845,83.15
+savanna,bottom right,3.96,4.294,89.89
+savanna,bottom right,5.94,6.467,94.63
+savanna,bottom right,9.9,10.808,98.82
+river,whole scene,0.33,0.315,5.56
+river,whole scene,0.66,0.675,16.78
+river,whole scene,0.99,1.024,25.18
+river,whole scene,1.65,1.726,35.35
+river,whole scene,2.64,2.791,45.46
+river,whole scene,3.96,4.222,55.37
+river,whole scene,5.94,6.346,64.88
+river,whole scene,9.9,10.591,76.07
+river,top left,0.33,0.322,5.83
+river,top left,0.66,0.688,14.7
+river,top left,0.99,1.042,21.3
+river,top left,1.65,1.76,31.99
+river,top left,2.64,2.826,42.72
+river,top left,3.96,4.241,53.11
+river,top left,5.94,6.371,64.24
+river,top left,9.9,10.642,77.26
+river,centre,0.33,0.323,6.12
+river,centre,0.66,0.684,18.04
+river,centre,0.99,1.04,26.86
+river,centre,1.65,1.741,38.12
+river,centre,2.64,2.822,49.38
+river,centre,3.96,4.237,59.75
+river,centre,5.94,6.362,69.65
+river,centre,9.9,10.621,81.77
+river,bottom right,0.33,0.322,6.48
+river,bottom right,0.66,0.668,20.08
+river,bottom right,0.99,1.005,29.84
+river,bottom right,1.65,1.694,41.97
+river,bottom right,2.64,2.74,53.92
+river,bottom right,3.96,4.137,64.19
+river,bottom right,5.94,6.237,73.94
+river,bottom right,9.9,10.443,84.87

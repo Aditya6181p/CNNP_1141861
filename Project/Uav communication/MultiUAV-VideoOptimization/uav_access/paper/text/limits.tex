@@ -1,0 +1,19 @@
+\section{Limitations}\label{sec:limits}
+\textbf{Simulation of one cell.} All results are simulated. Other cells appear only as interference, which we assume to be constant within blocks of four RBs and to change over about 10~TTIs. The forecast exploits this structure, and measured channels may offer less of it. The BS has one antenna column and no spatial multiplexing. Block errors follow a logistic function of the overload and not a link-level simulation.
+
+\textbf{Traffic.} All schedulers assume that a UAV always has data to send. The playback model runs on the delivered bits and does not feed back into the proposed scheduler.
+
+\textbf{Interference.} BLER still rises when interference is stronger, and the training range ends at 12~dB over noise.
+
+\textbf{Decision time.} The implementation needs more than 1~ms per TTI with 40 UAVs. A native or parallel implementation is needed there.
+
+\textbf{Video material.} Four scene types are few, each clip lasts only a few seconds, and all were encoded with H.264. The savanna clip comes from an annotated copy that has been encoded before, which affects its scores.
+
+\textbf{Reference and baselines.} The reproduction of \cite{mao} relies on values read from figures and on three fitted channel parameters. The DQN is not the best version of the reference rule with 40 UAVs, as Section~\ref{sec:results} shows. The deadline-first rule is our reading of \cite{smec} and was tested under overload only.
+
+\section{Conclusion}\label{sec:conclusion}
+We presented a reliability-aware uplink scheduler for video from many UAVs. It forecasts every RB with its uncertainty and selects RBs, bitrate and MCS by the bitrate that is expected to arrive. Against a reproduced learning-based scheduler, total quality rises by [[20|full|quality|rel|1]]\% to [[40|full|quality|rel|1]]\% on 10~MHz ([[20|full|quality|relexp|1]]\% to [[40|full|quality|relexp|1]]\% if the reference uses a tuned fixed exponent), and the BLER falls to less than half.
+
+The ablation gives a more differentiated picture than this comparison alone. Most of the quality gain comes from spreading the band over more UAVs, which a tuned exponent and a simple RB limit already achieve. The forecast, the safe MCS choice and the outage price make the transmission reliable, and the joint choice adds a small further gain. The price trades perceived quality for fewer gaps and should be set by the application.
+
+Next steps are tests with measured channels and several cells, more drone footage, and a native implementation for 40 UAVs and more.

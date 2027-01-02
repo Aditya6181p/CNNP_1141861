@@ -1,0 +1,37 @@
+\section{System Model}\label{sec:model}
+\subsection{Uplink and Video}
+$K$ UAVs send live video to one base station (BS) over $N$ RBs of bandwidth $B_0=180$~kHz in transmission time intervals (TTIs) of 1~ms. In TTI $t$ UAV $k$ holds $n_{t,k}$ RBs and uses one MCS with spectral efficiency $e_{t,k}$. The encoder sends the largest rate of a ladder $c_1<\dots<c_S$ that fits,
+\begin{equation}
+R_{t,k}=\max\{c\in\{0,c_1,\dots,c_S\}:c\le e_{t,k}\,n_{t,k}B_0\}.\label{eq:ladder}
+\end{equation}
+As in \cite{mao}, any set of RBs can be given to a UAV. New Radio (NR) allows non-contiguous groups of RBs \cite{ts38214}, a case that we test separately. Video quality also follows \cite{mao}. With $\bar D_{t,k}$ the mean \emph{delivered} bitrate over the last $T_0=10$ TTIs,
+\begin{equation}
+Q_{t,k}=\max\{\theta\log_{10}(\beta\bar D_{t,k}),0\},\qquad Q_t=\sum_{k=1}^{K}Q_{t,k}.\label{eq:quality}
+\end{equation}
+
+\subsection{Channel}
+Path loss, line-of-sight probability, shadowing and the Rician factor of 15~dB follow the urban macro model for aerial users of 3GPP TR 36.777 \cite{tr36777}. UAVs without line of sight see Rayleigh fading with a delay spread of 400~ns. One speed sets both the motion and the Doppler shift, which is 140~Hz at 12~m/s and 3.5~GHz. Shadowing and blockage change over tens of meters of flight. The BS has a column of eight antenna elements \cite{tr38901} with $10^\circ$ downtilt and sees the UAVs through its side lobes. Interference from other cells raises the noise by 5~dB on average. It is common to all UAVs on an RB and changes over about 10~TTIs.
+
+\subsection{Transmit Power, Channel Reports and Retransmissions}
+Each UAV follows open-loop power control \cite{ts38213} with a limit of 23~dBm. A UAV with high path loss reaches the limit with few RBs, and beyond that number its power per RB falls. The BS measures sounding signals from every UAV each 5~TTIs and can use them after 2~TTIs, with estimation error and quantization to the channel quality indicator (CQI).
+
+A block fails with a probability that is a logistic function of the overload, that is, of the relative excess of its rate over the true capacity. Failed blocks are repeated after 4~TTIs, up to three times, and occupy RBs again. Outer-loop link adaptation with a target of 10\% corrects the MCS of all schedulers.
+
+\subsection{Playback Buffer and Measured Video Quality}\label{sec:video}
+Quality over 10~ms does not show whether the viewer sees a smooth video. The delivered bits of every scheduler therefore pass through the same playback model. Every 0.5~s the encoder picks the highest ladder rate below 85\% of the recent throughput, less what is needed to drain its queue. The player starts 200~ms behind live and freezes when the next piece is missing. We report the share of frozen time (stalls) and the mean delay.
+
+The constants $\theta$ and $\beta$ of \cite{mao} are not tied to UAV footage. We therefore measured rate--quality curves with the VMAF score on four openly licensed drone clips from different scene types: an urban intersection \cite{songdo}, a street crossing \cite{stabilo}, savanna \cite{kabr}, and a river with dense vegetation \cite{river}. From each clip we took four 720p views, encoded them with H.264 in low-latency mode at eight bitrates, and scored them against the original (Fig.~\ref{fig:video}). At about 1.65~Mbps the views score between VIDLOW and VIDHIGH. Equation~\eqref{eq:quality} with the constants of \cite{mao} deviates from the measured curves by PAPERERR on a scale of 0 to 3.08, so quality after \eqref{eq:quality} serves for comparison with \cite{mao}, and VMAF is the measure closer to the viewer. In the simulation each UAV is assigned one of the 16 views at random. Frozen time counts as zero.
+
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{figures/fig_video.pdf}
+\caption{Measured VMAF of 16 views from four drone clips. The scene type matters more than a factor of two in bitrate.}\label{fig:video}\end{figure}
+
+\section{Problem Formulation}\label{sec:problem}
+Let $x_{t,k,n}\in\{0,1\}$ assign RB $n$ to UAV $k$, let $i_{t,k}$ be the MCS index, and let $m_k$ be the priority of the mission of UAV $k$. The scheduler solves
+\begin{align}
+\max_{x,i}\ &\liminf_{T\to\infty}\frac1T\sum_{t=1}^{T}\mathbb{E}\Big[\sum_{k}m_k^{\eta}Q_{t,k}\Big]\label{eq:problem}\\
+\text{s.t.}\ &\sum_kx_{t,k,n}\le1,\ \ n_{t,k}=\sum_nx_{t,k,n}\le q,\nonumber\\
+&\limsup_{T\to\infty}\frac1T\sum_{t}\Pr[D_{t,k}=0]\le\varepsilon\ \ \forall k,\nonumber
+\end{align}
+with the rates of \eqref{eq:ladder} and one MCS per UAV and TTI. Here $D_{t,k}$ is the bitrate that arrives and $q$ limits the RBs of one UAV. The expectation covers the unknown channel at transmission time. Two properties make \eqref{eq:problem} hard. The ladder couples the RBs of a UAV, so the value of an RB depends on the others that the UAV holds. And $D_{t,k}$ differs from the selected rate because blocks fail.
+
+\textbf{Why ranking RBs one at a time fails in the air.} The rule of \cite{mao} gives RB $n$ to the UAV with the largest $\bar D_{t,k}^{-\alpha}r_{t,k,n}$, where $r_{t,k,n}$ is the reported spectral efficiency. With line of sight, $r_{t,k,n}$ hardly depends on $n$. The UAV with the largest weight then wins nearly all RBs of the TTI, although the ladder and the power limit let it use only some of them, and although the logarithm in \eqref{eq:quality} would reward spreading them. This suggests simple remedies, such as a limit on RBs per UAV. We therefore treat such remedies as steps of their own in the ablation.
